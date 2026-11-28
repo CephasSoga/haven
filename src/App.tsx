@@ -18,6 +18,7 @@ import { PlayerBar } from "@/modules/podcasts/PlayerBar";
 import { usePodcastChecker } from "@/modules/podcasts/player";
 import { useAudiobookRunner } from "@/modules/library/audiobook";
 import { useFocusEngine } from "@/modules/focus/engine";
+import { useMeditationEngine } from "@/modules/focus/meditation/engine";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { cloudEnabled, startAuth, useAuth } from "@/lib/cloud";
 import { startSync, stopSync } from "@/lib/sync";
@@ -84,6 +85,7 @@ function Main() {
   useReminders();
   useBackgroundMode();
   useFocusEngine();
+  useMeditationEngine();
   usePodcastChecker();
   useAudiobookRunner();
   useReleaseChecker();

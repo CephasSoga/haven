@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AudioWaveform, Bell, Bird, Bug, Clock, CloudLightning, CloudRain, Droplets, FileAudio, Flame, Headphones,
-  Music, Plane, Play, Plus, SlidersHorizontal, Square, Volume2, Waves, Wind, X, type LucideIcon,
+  Music, Piano, Disc3, Plane, Play, Plus, SlidersHorizontal, Square, Volume2, Waves, Wind, X, type LucideIcon,
 } from "lucide-react";
 import { Button, Select } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { showNotice } from "@/lib/notices";
 import {
-  addOwnSound, BEATS, BELLS, chime, GROUP_LABELS, PRESETS, removeOwnSound, sameMix, SOUNDS, useFocusSound, usePreview,
+  addOwnSound, BEATS, BELLS, chime, GROUP_LABELS, nowPlaying, PRESETS, removeOwnSound, sameMix, SOUNDS, useFocusSound, usePreview,
   type Bell as BellKind, type SoundGroup, type SoundId,
 } from "./sound";
 
@@ -16,7 +16,7 @@ const ACCENT = "#e0803a";
 const ICONS: Record<SoundId, LucideIcon> = {
   rain: CloudRain, thunder: CloudLightning, waves: Waves, stream: Droplets, wind: Wind, fire: Flame, birds: Bird,
   crickets: Bug, drift: Music, binaural: Headphones, brown: AudioWaveform, pink: AudioWaveform, white: AudioWaveform,
-  plane: Plane, clock: Clock,
+  plane: Plane, clock: Clock, piano: Piano, chopin: Disc3,
 };
 
 /** Choosing what plays while you focus: ready-made mixes, or your own from any of the sounds. */
@@ -214,6 +214,7 @@ function Tile({
         <span className="truncate">{label}</span>
       </button>
       {hint && on && <div className="mt-0.5 text-[11px] text-faint">{hint}</div>}
+      {id === "chopin" && on && <NowPlaying />}
       {on && (
         <input
           type="range"
@@ -240,4 +241,11 @@ function Tile({
       )}
     </div>
   );
+}
+
+/** The Chopin piece that's playing (streamed from the Internet Archive). */
+function NowPlaying() {
+  const title = nowPlaying((s) => s.chopin);
+  if (!title) return null;
+  return <div className="mt-1 truncate text-[11px] text-muted" title={title}>♪ {title}</div>;
 }

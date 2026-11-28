@@ -10,7 +10,7 @@ import { persist } from "zustand/middleware";
 
 export type SoundId =
   | "rain" | "thunder" | "waves" | "stream" | "wind" | "fire" | "birds" | "crickets"
-  | "drift" | "binaural" | "white" | "pink" | "brown" | "plane" | "clock";
+  | "drift" | "piano" | "chopin" | "binaural" | "white" | "pink" | "brown" | "plane" | "clock";
 
 export type SoundGroup = "nature" | "music" | "steady";
 
@@ -23,6 +23,8 @@ export const SOUNDS: { id: SoundId; label: string; group: SoundGroup; hint?: str
   { id: "fire", label: "Fireplace", group: "nature" },
   { id: "birds", label: "Birds", group: "nature" },
   { id: "crickets", label: "Crickets", group: "nature" },
+  { id: "piano", label: "Piano", group: "music", hint: "Gentle piano, composed as it plays; never repeats" },
+  { id: "chopin", label: "Chopin", group: "music", hint: "Nocturnes, preludes and waltzes: real recordings (Musopen, public domain). Needs the internet" },
   { id: "drift", label: "Ambient", group: "music", hint: "Slow, soft notes that never repeat" },
   { id: "binaural", label: "Binaural beat", group: "music", hint: "Use headphones" },
   { id: "brown", label: "Deep noise", group: "steady" },
@@ -46,6 +48,9 @@ export const PRESETS: { id: string; label: string; mix: Mix }[] = [
   { id: "night", label: "Summer night", mix: { crickets: 0.55, wind: 0.2 } },
   { id: "deep", label: "Deep work", mix: { brown: 0.6, drift: 0.35 } },
   { id: "flow", label: "Flow", mix: { drift: 0.6, binaural: 0.35 } },
+  { id: "piano", label: "Piano", mix: { piano: 0.65 } },
+  { id: "piano-rain", label: "Piano & rain", mix: { piano: 0.6, rain: 0.35 } },
+  { id: "chopin", label: "Chopin", mix: { chopin: 0.7 } },
 ];
 
 export type Bell = "bell" | "bowl" | "chimes" | "wood" | "none";
@@ -309,6 +314,196 @@ function dropsBuffer(c: Ctx) {
   return b;
 }
 
+/* ---------- Piano ---------- */
+
+/**
+ * Piano notes, made once and kept: the sound of a key struck at a few pitches (one every three semitones),
+ * worked out sample by sample. A handful of slightly stretched partials (piano strings are a little stiff, so
+ * their overtones sit a touch sharp), a quick strike settling into a long fade, upper partials fading first, and
+ * the soft thump of the hammer. Playing a note then costs four audio nodes instead of a dozen oscillators.
+ */
+const PIANO_RATE = 22050;
+const pianoCache = new WeakMap<Ctx, Map<number, AudioBuffer>>();
+const ringOf = (midi: number) => Math.max(1.4, 7 - (midi - 36) * 0.085);
+
+function pianoSample(c: Ctx, midi: number) {
+  let cache = pianoCache.get(c);
+  if (!cache) pianoCache.set(c, (cache = new Map()));
+  const hit = cache.get(midi);
+  if (hit) return hit;
+  const f = hz(midi);
+  const ring = ringOf(midi);
+  const length = Math.ceil((ring + 1) * PIANO_RATE);
+  const b = c.createBuffer(1, length, PIANO_RATE);
+  const d = b.getChannelData(0);
+  const B = 0.00035;
+  const partials = [
+    [1, 1],
+    [2, 0.5],
+    [3, 0.24],
+    [4, 0.14],
+    [5, 0.07],
+    [6, 0.04],
+  ]
+    .map(([n, amp]) => ({ w: 2 * Math.PI * n * f * Math.sqrt(1 + B * n * n), amp: amp * 0.22, tau: ring / (2 + n * 0.9) }))
+    .filter((p) => p.w / (2 * Math.PI) < PIANO_RATE / 2 - 500);
+  for (let i = 0; i < length; i++) {
+    const t = i / PIANO_RATE;
+    let v = 0;
+    for (const p of partials) v += p.amp * Math.exp(-t / p.tau) * Math.sin(p.w * t);
+    // The strike: up in 5 ms, a quick fall to about 40%, then the long fade.
+    const env = Math.min(1, t / 0.005) * (0.58 * Math.exp(-t / 0.11) + 0.42) * Math.exp(-t / (ring / 3.2));
+    // The hammer's thump, gone in a few milliseconds.
+    const thump = (Math.random() * 2 - 1) * 0.05 * Math.exp(-t / 0.006);
+    d[i] = v * env + thump;
+  }
+  cache.set(midi, b);
+  return b;
+}
+
+function pianoNote(c: Ctx, to: AudioNode, t: number, midi: number, vel: number, hold: number) {
+  const base = Math.round(midi / 3) * 3;
+  const f = hz(midi);
+  const ring = ringOf(midi);
+  const end = Math.min(ring, hold + 0.6);
+  const s = c.createBufferSource();
+  s.buffer = pianoSample(c, base);
+  s.playbackRate.value = 2 ** ((midi - base) / 12);
+  // Harder notes are brighter, and every note mellows as it rings.
+  const lp = filter(c, "lowpass", Math.min(11000, f * (6 + 10 * vel)), 0.4);
+  lp.frequency.setTargetAtTime(Math.max(700, f * 3), t + 0.02, ring / 4);
+  const g = c.createGain();
+  g.gain.setValueAtTime(vel, t);
+  // Let go of the key: the damper stops the string.
+  g.gain.setTargetAtTime(0, t + end, 0.25);
+  s.connect(lp).connect(g).connect(panned(c, clamp((midi - 62) / 34, -0.6, 0.6), to));
+  s.start(t);
+  s.stop(t + end + 1.5);
+}
+
+const shuffled = <T,>(xs: T[]) => {
+  const a = [...xs];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+type Played = { at: number; midi: number; vel: number; hold: number };
+
+/**
+ * Writes the music as it goes: a key, a chord progression four bars at a time, the left hand rolling through
+ * each chord and the right hand singing a short motif that comes back with small changes. Every so often it
+ * drifts to a related key.
+ */
+function composer() {
+  const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+  const PROGRESSIONS = [
+    [0, 5, 3, 4],
+    [0, 4, 5, 3],
+    [5, 3, 0, 4],
+    [1, 4, 0, 5],
+    [0, 3, 5, 4],
+    [3, 0, 4, 5],
+    [0, 2, 3, 4],
+    [5, 1, 4, 0],
+  ];
+  let key = pick([0, 2, 5, 7, 9]); // C, D, F, G, A as tonic (major)
+  let prog = pick(PROGRESSIONS);
+  let bar = 0;
+  let motif: { beat: number; step: number; hold: number }[] = [];
+  const newMotif = () => {
+    const out: typeof motif = [];
+    for (let b = 0; b < 4; b += pick([0.5, 1, 1, 1.5, 2])) if (Math.random() < 0.7) out.push({ beat: b, step: pick([0, 1, 2, 2, 3, 4, 5]), hold: pick([1, 1.5, 2]) });
+    return out.length ? out : [{ beat: 0, step: 2, hold: 2 }];
+  };
+  motif = newMotif();
+  /** The scale note `step` steps above the chord's root, in an octave. */
+  const note = (root: number, step: number, octave: number) => {
+    const i = root + step;
+    return 12 * octave + key + MAJOR[((i % 7) + 7) % 7] + 12 * Math.floor(i / 7);
+  };
+  return {
+    bar(): Played[] {
+      if (bar % 4 === 0 && bar) prog = Math.random() < 0.6 ? prog : pick(PROGRESSIONS);
+      if (bar % 8 === 0 && bar) motif = Math.random() < 0.5 ? motif.map((m) => ({ ...m, step: m.step + pick([-1, 0, 0, 1]) })) : newMotif();
+      // Now and then, a quiet change of key (to the fourth or fifth: it feels like a turn, not a jolt).
+      if (bar % 32 === 0 && bar && Math.random() < 0.6) key = (key + pick([5, 7])) % 12;
+      const root = prog[bar % 4];
+      bar++;
+      const out: Played[] = [];
+      // Left hand: the chord's root low, then its notes rolled upward.
+      out.push({ at: 0, midi: note(root, 0, 3) - 12, vel: rand(0.32, 0.42), hold: 3.5 });
+      const pattern = pick([
+        [1, 2, 3],
+        [0.5, 1.5, 2.5, 3.5],
+        [1, 1.5, 2, 3],
+      ]);
+      const rolled = pick([
+        [2, 4, 7],
+        [4, 2, 7],
+        [2, 4, 6],
+      ]);
+      pattern.forEach((at, k) => out.push({ at, midi: note(root, rolled[k % 3], 3), vel: rand(0.2, 0.3), hold: 1.2 }));
+      // Right hand: the motif, on the notes of this chord.
+      for (const m of motif) if (Math.random() < 0.85) out.push({ at: m.beat, midi: note(root, m.step, 5), vel: rand(0.34, 0.48), hold: m.hold });
+      // A soft high note now and then, like a bell.
+      if (Math.random() < 0.18) out.push({ at: pick([2, 3]), midi: note(root, pick([4, 7]), 6), vel: rand(0.12, 0.2), hold: 2 });
+      return out;
+    },
+  };
+}
+
+/** Calm Chopin from Musopen's complete recordings (released into the public domain, CC0). */
+const CHOPIN = [
+  "Nocturne Op. 9 no. 2 in E flat major.mp3",
+  "NocturneOp.9No.1InBFlatMinor.mp3",
+  "NocturneOp.9No.3.mp3",
+  "Nocturne Op. 15 no. 1 In F major.mp3",
+  "Nocturne Op. 27 no. 1 in C sharp minor.mp3",
+  "NocturneOp27No2.mp3",
+  "Nocturne Op. 32 no. 1 in B major.mp3",
+  "Nocturne Op. 32 no. 2 in A flat major.mp3",
+  "Nocturne Op. 48 no. 1 in C minor.mp3",
+  "Nocturne Op. 48 no. 2 in F sharp minor.mp3",
+  "Nocturne Op. 55 no. 1 in F minor.mp3",
+  "Nocturne Op. 55 no. 2 in E flat major.mp3",
+  "Nocturne Op. 62 no. 2 in E major.mp3",
+  "NocturneOp.72No.1InEMinor.mp3",
+  "Nocturne B. 49 in C sharp minor 'Lento con gran espressione' (1).mp3",
+  "Nocturne B. 108 in C minor.mp3",
+  "Prelude Op. 28 no. 6.mp3",
+  "Prelude Op. 28 no. 7.mp3",
+  "Prelude Op. 28 no. 13.mp3",
+  "Prelude Op. 28 no. 15.mp3",
+  "Prelude Op. 28 no. 17.mp3",
+  "Prelude Op. 28 no. 21.mp3",
+  "Waltz Op. 69 no. 1 in A flat major.mp3",
+  "Waltz Op. 69 no. 2 in B minor.mp3",
+  "Waltz Op. 64 no. 2 in C sharp minor.mp3",
+  "Waltz Op. 70 no. 2 in F minor.mp3",
+  "Waltz no. 19 - op. posth: A minor.mp3",
+  "Mazurka Op. 17 no. 4 in A minor.mp3",
+  "Mazurka Op. 24 no. 4 in B flat minor.mp3",
+  "Sonata for Piano and Cello in G Minor, Op. 65 - III. Largo.mp3",
+];
+
+/** "NocturneOp.9No.1InBFlatMinor.mp3" → "Nocturne Op. 9 No. 1 In B Flat Minor" */
+const trackName = (file: string) =>
+  file
+    .replace(/\.mp3$/, "")
+    .replace(/\s*\(\d\)$/, "")
+    .replace(/([a-z])([A-Z0-9])/g, "$1 $2")
+    .replace(/(\d)([A-Z])/g, "$1 $2")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+    .replace(/\.(\S)/g, ". $1")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** What's playing in the streamed layers, for the mixer to show. */
+export const nowPlaying = create<{ chopin: string | null }>()(() => ({ chopin: null }));
+
 /* ---------- The sounds ---------- */
 
 type Maker = (c: Ctx, out: AudioNode, life: Life, o: { beat: Beat }) => void;
@@ -518,6 +713,49 @@ export const MAKERS: Record<SoundId, Maker> = {
     }
   },
 
+  piano(c, out, life) {
+    const room = reverb(c, 3.2, gain(c, 0.45, out));
+    const dry = gain(c, 0.85, out);
+    const bus = gain(c, 1);
+    bus.connect(dry);
+    bus.connect(room);
+    const song = composer();
+    const beat = 60 / rand(58, 68);
+    events(c, life, 0.4, () => beat * 4, (t) => {
+      for (const n of song.bar()) pianoNote(c, bus, t + n.at * beat + rand(-0.012, 0.012), n.midi, n.vel, n.hold * beat);
+    });
+  },
+
+  chopin(c, out, life) {
+    // Real recordings, streamed one after another in a shuffled order.
+    if (!(c instanceof AudioContext)) return;
+    let stopped = false;
+    let audio: HTMLAudioElement | null = null;
+    const order = shuffled(CHOPIN);
+    let i = 0;
+    const next = () => {
+      if (stopped) return;
+      const file = order[i++ % order.length];
+      audio?.pause();
+      audio = new Audio();
+      audio.crossOrigin = "anonymous";
+      audio.preload = "auto";
+      audio.src = `https://archive.org/download/musopen-chopin/${encodeURIComponent(file)}`;
+      c.createMediaElementSource(audio).connect(out);
+      audio.onended = next;
+      // A track that won't load (offline, or gone): try the next, a little later.
+      audio.onerror = () => setTimeout(next, navigator.onLine ? 1500 : 15000);
+      nowPlaying.setState({ chopin: trackName(file) });
+      void audio.play().catch(() => undefined);
+    };
+    next();
+    life.stops.push(() => {
+      stopped = true;
+      audio?.pause();
+      nowPlaying.setState({ chopin: null });
+    });
+  },
+
   drift(c, out, life) {
     const bus = gain(c, 1);
     bus.connect(gain(c, 0.35, out));
@@ -609,7 +847,7 @@ export const MAKERS: Record<SoundId, Maker> = {
 /** How loud each sound is at the same slider position (measured, so the levels in a mix mean the same thing). */
 const LEVEL: Record<string, number> = {
   rain: 1, thunder: 0.9, waves: 1, stream: 1.1, wind: 1.3, fire: 0.75, birds: 2.5, crickets: 1,
-  drift: 2.5, binaural: 0.24, white: 0.45, pink: 0.45, brown: 0.5, plane: 0.5, clock: 1, own: 1,
+  drift: 2.5, piano: 5.5, chopin: 1, binaural: 0.24, white: 0.45, pink: 0.45, brown: 0.5, plane: 0.5, clock: 1, own: 1,
 };
 
 /** Renders a sound offline: for checking levels. */
@@ -797,3 +1035,35 @@ export function chime(kind: Bell = useFocusSound.getState().bell) {
   }
 }
 
+
+/* ---------- Breathing cues (Meditation) ---------- */
+
+/** A soft tone that rises while you breathe in, falls while you breathe out, and holds still in between. */
+export function breathTone(step: "in" | "in2" | "hold" | "out" | "rest", seconds: number, volume = 0.5) {
+  if (step === "rest") return;
+  try {
+    const c = audio();
+    const t = c.currentTime + 0.02;
+    const out = gain(c, 0, c.destination);
+    const lp = filter(c, "lowpass", 900, 0.5);
+    lp.connect(out);
+    const [from, to] = step === "in" ? [196, 294] : step === "in2" ? [294, 330] : step === "out" ? [294, 174] : [247, 247];
+    [1, 2.003].forEach((m, i) => {
+      const osc = c.createOscillator();
+      osc.type = i ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(from * m, t);
+      osc.frequency.linearRampToValueAtTime(to * m, t + seconds);
+      osc.connect(gain(c, i ? 0.25 : 1, lp));
+      osc.start(t);
+      osc.stop(t + seconds + 0.6);
+    });
+    const peak = (step === "hold" ? 0.025 : 0.05) * volume;
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(peak, t + Math.min(0.6, seconds / 3));
+    out.gain.setValueAtTime(peak, t + Math.max(0.6, seconds - 0.5));
+    out.gain.linearRampToValueAtTime(0, t + seconds);
+    setTimeout(() => out.disconnect(), (seconds + 1) * 1000);
+  } catch {
+    /* no sound available */
+  }
+}

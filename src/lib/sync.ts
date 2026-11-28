@@ -14,6 +14,7 @@ import { useMeetings } from "@/modules/meetings/store";
 import { useSubscriptions } from "@/modules/subscriptions/store";
 import { useReleases } from "@/modules/releases/store";
 import { useFocus } from "@/modules/focus/store";
+import { useMeditation } from "@/modules/focus/meditation/store";
 import { useAnnotations } from "@/modules/library/annotations";
 import { usePodcasts } from "@/modules/podcasts/store";
 import { useShelf } from "@/modules/audiobooks/store";
@@ -45,6 +46,7 @@ const STORES: Record<string, PersistedStore> = {
   "haven:subscriptions": useSubscriptions,
   "haven:releases": useReleases,
   "haven:focus": useFocus,
+  "haven:meditation": useMeditation,
   "haven:annotations": useAnnotations,
   "haven:podcasts": usePodcasts,
   "haven:audiobook-shelf": useShelf,

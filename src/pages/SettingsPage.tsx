@@ -16,6 +16,7 @@ import { useSubscriptions } from "@/modules/subscriptions/store";
 import { useReleases } from "@/modules/releases/store";
 import { readDecisionsFile, useDecisions } from "@/modules/decisions/store";
 import { useFocus } from "@/modules/focus/store";
+import { useMeditation } from "@/modules/focus/meditation/store";
 import { useAnnotations } from "@/modules/library/annotations";
 import { usePodcasts } from "@/modules/podcasts/store";
 import { useShelf } from "@/modules/audiobooks/store";
@@ -80,7 +81,7 @@ export function SettingsPage() {
       exportedAt: new Date().toISOString(),
       settings: { name: settings.name, theme: settings.theme, currency: settings.currency, weekStartsOn: settings.weekStartsOn },
       calendar: { events: calendar.events, tasks: calendar.tasks, prefs: calendar.prefs, projects: calendar.projects, templates: calendar.templates },
-      finances: { accounts: finance.accounts, categories: finance.categories, transactions: finance.transactions, rules: finance.rules, bills: finance.bills },
+      finances: { accounts: finance.accounts, categories: finance.categories, transactions: finance.transactions, rules: finance.rules, bills: finance.bills, defaultAccountId: finance.defaultAccountId },
       notes: { notes: notes.notes, groups: notes.groups },
       // Already encrypted — the backup never contains vault contents in the clear.
       vault: readVaultFile(),
@@ -93,6 +94,7 @@ export function SettingsPage() {
       subscriptions: { subs: subscriptions.subs, dismissed: subscriptions.dismissed },
       releases: (({ kinds, genres, follows, platforms }) => ({ kinds, genres, follows, platforms }))(useReleases.getState()),
       focus: (({ sessions, goal }) => ({ sessions, goal }))(useFocus.getState()),
+      meditation: (({ sittings, goal }) => ({ sittings, goal }))(useMeditation.getState()),
       annotations: { items: useAnnotations.getState().items },
       podcasts: (({ shows, listens, queue, speed }) => ({ shows, listens, queue, speed }))(usePodcasts.getState()),
       audiobooks: { books: useShelf.getState().books },
@@ -126,6 +128,7 @@ export function SettingsPage() {
         transactions: data.finances?.transactions ?? [],
         rules: data.finances?.rules ?? [],
         bills: data.finances?.bills ?? [],
+        defaultAccountId: data.finances?.defaultAccountId,
       });
       // Backups made while Notes used block pages hold `pages`; convert them back to notes.
       notes.replaceAll(data.notes?.notes ?? fromPages(data.notes?.pages ?? []), data.notes?.groups ?? []);
@@ -141,6 +144,7 @@ export function SettingsPage() {
       if (data.podcasts?.shows) usePodcasts.setState({ shows: data.podcasts.shows, listens: data.podcasts.listens ?? {}, queue: data.podcasts.queue ?? [], speed: data.podcasts.speed ?? 1 });
       if (data.annotations?.items) useAnnotations.setState({ items: data.annotations.items });
       if (data.focus?.sessions) useFocus.setState({ sessions: data.focus.sessions, goal: data.focus.goal ?? 180 });
+      if (data.meditation?.sittings) useMeditation.setState({ sittings: data.meditation.sittings, goal: data.meditation.goal ?? 10 });
       flash("Backup restored.");
     } catch (e) {
       flash(`Couldn't read that file: ${(e as Error).message}`);
@@ -253,6 +257,7 @@ export function SettingsPage() {
               useReleases.setState({ genres: { movie: [], tv: [], music: [], game: [] }, follows: {} });
               useFeed.setState({ interests: [], editions: [], error: null });
               useFocus.setState({ active: null, breakUntil: null, review: null, sessions: [], quiet: null });
+              useMeditation.setState({ sittings: [], reminder: undefined });
               useAnnotations.setState({ items: [] });
               usePodcasts.setState({ shows: [], listens: {}, queue: [] });
               useShelf.setState({ books: {} });

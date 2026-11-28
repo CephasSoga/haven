@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { notify } from "@/lib/notify";
 import { remainingMs, clock, useFocus } from "./store";
 import { chime, playMix, stopMix, useFocusSound, usePreview } from "./sound";
+import { useLive } from "./meditation/engine";
 
 /**
  * Runs for the whole app: ends a session when its time is up (bell + notification), ends the break
@@ -49,9 +50,12 @@ export function useFocusEngine() {
   }, [!!active, !!breakUntil]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Background sound only while the clock runs (or while you listen to it before starting).
+  // A meditation in progress has its own sound: leave it be.
+  const meditating = useLive((s) => !!s.run);
   useEffect(() => {
+    if (meditating) return;
     if (running || preview) playMix(mix, volume, beat);
     else stopMix();
-  }, [running, preview, mix, volume, beat]);
+  }, [running, preview, mix, volume, beat, meditating]);
   useEffect(() => () => stopMix(), []);
 }

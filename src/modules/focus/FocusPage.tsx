@@ -9,11 +9,41 @@ import { dayKey } from "@/lib/dates";
 import { onAndroid } from "@/lib/platform";
 import { expandEvents, formatTime, PRIORITIES, toMinutes, useCalendar } from "@/modules/calendar/store";
 import { SoundMixer } from "./SoundMixer";
+import { MeditationTab } from "./meditation/MeditationTab";
+import { useLive } from "./meditation/engine";
 import { clock, DEFAULT_PREFS, focusedMs, hours, lastWeek, OUTCOMES, remainingMs, streak, todaysCount, useFocus, type Outcome, type Session } from "./store";
 
 const ACCENT = "#e0803a";
 
+type PageTab = "focus" | "meditate";
+
 export function FocusPage() {
+  const [params] = useSearchParams();
+  const meditating = useLive((s) => !!s.run || !!s.finished);
+  const [tab, setTab] = useState<PageTab>(() => (params.get("tab") === "meditate" || meditating ? "meditate" : "focus"));
+  return (
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        eyebrow="Work"
+        title={tab === "focus" ? "Focus" : "Meditate"}
+        actions={
+          <Segmented<PageTab>
+            layoutId="focus-page-tab"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "focus", label: "Focus" },
+              { value: "meditate", label: "Meditate" },
+            ]}
+          />
+        }
+      />
+      {tab === "focus" ? <FocusTab /> : <MeditationTab />}
+    </div>
+  );
+}
+
+function FocusTab() {
   const active = useFocus((s) => s.active);
   const review = useFocus((s) => s.review);
   const breakUntil = useFocus((s) => s.breakUntil);
@@ -22,7 +52,6 @@ export function FocusPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader eyebrow="Work" title="Focus" />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex flex-col gap-6">
           {active ? (
