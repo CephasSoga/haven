@@ -252,11 +252,12 @@ export function Switch({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex items-center gap-3 text-sm font-medium"
+      className="flex items-center gap-3 text-left text-sm font-medium"
     >
+      {/* Never squeezed by a long label that wraps. */}
       <span
         className={cn(
-          "relative h-6 w-10 rounded-full transition-colors",
+          "relative h-6 w-10 shrink-0 rounded-full transition-colors",
           checked ? "bg-primary" : "bg-line-strong",
         )}
       >
@@ -266,7 +267,7 @@ export function Switch({
           transition={{ type: "spring", bounce: 0.3, duration: 0.3 }}
         />
       </span>
-      {label}
+      <span className="min-w-0">{label}</span>
     </button>
   );
 }
