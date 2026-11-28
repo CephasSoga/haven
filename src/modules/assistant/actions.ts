@@ -65,6 +65,7 @@ type ProjectFields = {
   deadline: string | null;
   stages: string[];
   sequential: boolean;
+  schedule: "work" | "personal";
   status: ProjectStatus;
 };
 type TxFields = {
@@ -173,6 +174,7 @@ export const answerSchema = () => closed({
             deadline: nul(DAY),
             stages: { type: "array", items: str, description: "Its steps in order (e.g. Research, Draft, Review); empty if none" },
             sequential: { type: "boolean", description: "Each stage starts once the one before is finished" },
+            schedule: { type: "string", enum: ["work", "personal"], description: "Whether its tasks are planned in work hours or personal time" },
             status: { type: "string", enum: Object.keys(PROJECT_STATUSES) },
           },
           "create_project: the new project. update_project: the complete project after the change (stages by name, existing ones kept).",
@@ -427,7 +429,8 @@ function placement(t: TaskFields, ctx: ApplyContext): Partial<Task> {
   const stageId = t.stage ? project?.stages.find((s) => norm(s.name) === norm(t.stage!))?.id : undefined;
   const siblings = cal.tasks.filter((x) => x.projectId === projectId && !x.done);
   const blockedBy = (t.after ?? []).map((title) => siblings.find((x) => norm(x.title) === norm(title))?.id).filter((id): id is string => !!id);
-  return { projectId, stageId, blockedBy: blockedBy.length ? [...new Set(blockedBy)] : undefined };
+  // A project's tasks are of the Project type, in the project's hours when it sets them.
+  return { projectId, stageId, blockedBy: blockedBy.length ? [...new Set(blockedBy)] : undefined, type: "project", ...(project?.schedule ? { schedule: project.schedule } : {}) };
 }
 
 /** Carries out one approved action. Returns how to undo it. */
@@ -471,6 +474,7 @@ export function apply(a: Action, ctx: ApplyContext = applyContext()): () => void
         deadline: p.deadline ?? undefined,
         stages: p.stages.filter((s) => s.trim()).map((name) => ({ name })),
         sequential: p.sequential,
+        schedule: p.schedule === "personal" ? "personal" : "work",
         status: p.status,
       });
       ctx.projects.set(p.key, id);
@@ -490,6 +494,7 @@ export function apply(a: Action, ctx: ApplyContext = applyContext()): () => void
         // Stages keep their identity (and tasks) when their name stays.
         stages: p.stages.filter((s) => s.trim()).map((name) => old.stages.find((s) => norm(s.name) === norm(name)) ?? { id: crypto.randomUUID(), name: name.trim() }),
         sequential: p.sequential,
+        schedule: p.schedule === "personal" ? "personal" : "work",
         status: p.status,
         doneAt: p.status === "done" ? (old.doneAt ?? Date.now()) : undefined,
       });

@@ -26,6 +26,8 @@ export function effective(t: Task, projects: Map<string, Project>) {
   const deadline = t.deadline ?? stage?.deadline ?? p?.deadline;
   return {
     project: p,
+    /** The project's hours win over the task's own */
+    schedule: p?.schedule ?? t.schedule,
     startDate: later(t.startDate, p?.startDate),
     deadline,
     hardDeadline: !!t.hardDeadline || (!t.deadline && !!p?.hardDeadline && !!deadline),
@@ -205,7 +207,7 @@ export function schedule({
         if (startDate && key < startDate) continue;
         if (after && key < after.date) continue;
         // A day can have several stretches of hours (e.g. early morning and evening); try each in turn.
-        for (const range of rangesOf(prefs[t.schedule][getDay(days[i])])) {
+        for (const range of rangesOf(prefs[eff.get(t.id)!.schedule][getDay(days[i])])) {
           if (remaining <= 0) break;
           const win: Interval = [...range];
           if (key === today) win[0] = Math.max(win[0], anchor);

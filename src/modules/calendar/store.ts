@@ -45,6 +45,7 @@ export const TASK_TYPES: Record<string, { label: string; color: string }> = {
   meeting: { label: "Meeting prep", color: "blue" },
   creative: { label: "Creative", color: "pink" },
   learning: { label: "Learning", color: "amber" },
+  project: { label: "Project", color: "teal" },
   errand: { label: "Errand", color: "orange" },
   personal: { label: "Personal", color: "green" },
 };
@@ -128,6 +129,8 @@ export type Project = {
   status: ProjectStatus;
   /** For the tasks you add to it */
   priority: Priority;
+  /** Which hours its tasks are planned in: work hours or personal time (absent: each task's own) */
+  schedule?: "work" | "personal";
   /** yyyy-MM-dd: no work before this day */
   startDate?: string;
   /** yyyy-MM-dd: everything done by then */
@@ -311,11 +314,13 @@ export const useCalendar = create<CalendarState>()(
     }),
     {
       name: "haven:calendar",
-      version: 3,
+      version: 4,
       migrate: (persisted, version) => {
         const s = persisted as Partial<CalendarState>;
         if (version < 2) return { ...s, tasks: [], prefs: DEFAULT_PREFS, projects: [], templates: [] };
         if (version < 3) return { ...s, projects: [], templates: [] };
+        // Tasks in projects are of the Project type (some came from the assistant with all sorts of types).
+        if (version < 4) return { ...s, tasks: (s.tasks ?? []).map((t) => (t.projectId ? { ...t, type: "project" } : t)) };
         return s;
       },
     },

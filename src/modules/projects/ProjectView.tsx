@@ -39,7 +39,7 @@ export function ProjectView({ project: p, onBack }: { project: Project; onBack: 
     }
   };
   const open = (t: Task) => setDraft({ ...t });
-  const newTask = (stageId?: string) => setDraft(newTaskDraft({ projectId: p.id, stageId, priority: p.priority }));
+  const newTask = (stageId?: string) => setDraft(newTaskDraft({ projectId: p.id, stageId, priority: p.priority, schedule: p.schedule ?? "work" }));
 
   const remove = async () => {
     const openCount = list.filter((t) => !t.done).length;
@@ -103,6 +103,7 @@ export function ProjectView({ project: p, onBack }: { project: Project; onBack: 
                 <span className="flex items-center gap-1 rounded-full bg-sunken px-2.5 py-1 font-medium text-muted">
                   <Flag className="size-3" style={{ color: PRIORITIES[p.priority].color }} /> {PRIORITIES[p.priority].label}
                 </span>
+                {p.schedule && <span className="rounded-full bg-sunken px-2.5 py-1 font-medium text-muted">{p.schedule === "work" ? "Work hours" : "Personal time"}</span>}
               </div>
             </div>
             <div className="relative flex items-center gap-1">
@@ -207,7 +208,7 @@ function QuickAdd({ project: p }: { project: Project }) {
   const add = () => {
     const parsed = parseQuickTask(text);
     if (!parsed.title) return;
-    useCalendar.getState().saveTask(newTaskDraft({ priority: p.priority, ...parsed, projectId: p.id, stageId: stage || undefined, duration: parsed.duration ?? 60 }));
+    useCalendar.getState().saveTask(newTaskDraft({ priority: p.priority, schedule: p.schedule ?? "work", ...parsed, projectId: p.id, stageId: stage || undefined, duration: parsed.duration ?? 60 }));
     setText("");
   };
   return (

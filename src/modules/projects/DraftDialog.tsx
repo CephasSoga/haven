@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Loader2, Sparkles, X } from "lucide-react";
-import { Button, Field, Input, Modal, Select, Textarea } from "@/components/ui";
+import { Button, Field, Input, Modal, Segmented, Select, Textarea } from "@/components/ui";
 import { AiStopped, explain, useAssistant } from "@/lib/ai";
 import { formatDuration } from "@/modules/calendar/store";
 import { draftProject, type Draft } from "./draft";
@@ -13,6 +13,7 @@ export function DraftDialog({ open, onClose, onCreated }: { open: boolean; onClo
   const assistant = useAssistant();
   const [text, setText] = useState("");
   const [deadline, setDeadline] = useState("");
+  const [schedule, setSchedule] = useState<"work" | "personal">("work");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -41,7 +42,7 @@ export function DraftDialog({ open, onClose, onCreated }: { open: boolean; onClo
 
   const create = () => {
     if (!draft) return;
-    const { id } = createProject({ name: draft.name, description: draft.description || undefined, deadline: deadline || undefined, stages: draft.stages.map((name) => ({ name })) }, draft.tasks);
+    const { id } = createProject({ name: draft.name, description: draft.description || undefined, deadline: deadline || undefined, schedule, stages: draft.stages.map((name) => ({ name })) }, draft.tasks);
     setText("");
     setDeadline("");
     close();
@@ -104,6 +105,18 @@ export function DraftDialog({ open, onClose, onCreated }: { open: boolean; onClo
             )}
           </Field>
           <Field label="Deadline (optional)">{(id) => <DateField id={id} clearable placeholder="None" value={deadline} onChange={setDeadline} className="w-52" />}</Field>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-medium text-muted">Its tasks are planned in</span>
+            <Segmented<"work" | "personal">
+              layoutId="draft-schedule"
+              value={schedule}
+              onChange={setSchedule}
+              options={[
+                { value: "work", label: "Work hours" },
+                { value: "personal", label: "Personal time" },
+              ]}
+            />
+          </div>
           {busy && (
             <p className="flex items-center gap-2 text-[13px] text-muted">
               <Loader2 className="size-4 animate-spin" /> {assistant}: {busy}…

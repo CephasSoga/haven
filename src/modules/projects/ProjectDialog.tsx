@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { Button, ColorPicker, Field, Input, Modal, Select, Switch, Textarea } from "@/components/ui";
+import { Button, ColorPicker, Field, Input, Modal, Segmented, Select, Switch, Textarea } from "@/components/ui";
 import { ask } from "@/components/confirm";
 import { uid } from "@/lib/utils";
 import { PRIORITIES, PROJECT_STATUSES, useCalendar, type Priority, type Project, type ProjectStatus, type Stage } from "@/modules/calendar/store";
@@ -17,6 +17,7 @@ export function ProjectDialog({ open, onClose, project, onCreated }: { open: boo
   const [color, setColor] = useState("blue");
   const [status, setStatus] = useState<ProjectStatus>("active");
   const [priority, setPriority] = useState<Priority>("medium");
+  const [schedule, setSchedule] = useState<"work" | "personal">("work");
   const [startDate, setStartDate] = useState("");
   const [deadline, setDeadline] = useState("");
   const [hard, setHard] = useState(false);
@@ -31,6 +32,7 @@ export function ProjectDialog({ open, onClose, project, onCreated }: { open: boo
     setColor(project?.color ?? ["blue", "violet", "teal", "green", "amber", "orange", "rose", "pink"][useCalendar.getState().projects.length % 8]);
     setStatus(project?.status ?? "active");
     setPriority(project?.priority ?? "medium");
+    setSchedule(project?.schedule ?? "work");
     setStartDate(project?.startDate ?? "");
     setDeadline(project?.deadline ?? "");
     setHard(!!project?.hardDeadline);
@@ -48,6 +50,7 @@ export function ProjectDialog({ open, onClose, project, onCreated }: { open: boo
       description: description.trim() || undefined,
       color,
       priority,
+      schedule,
       startDate: startDate || undefined,
       deadline: deadline || undefined,
       hardDeadline: !!deadline && hard,
@@ -128,6 +131,18 @@ export function ProjectDialog({ open, onClose, project, onCreated }: { open: boo
           <Field label="Deadline">{(id) => <DateField id={id} clearable placeholder="None" value={deadline} onChange={setDeadline} min={startDate || undefined} />}</Field>
         </div>
         {deadline && <Switch checked={hard} onChange={setHard} label="Hard deadline: its tasks go ahead of higher priorities if they'd be late" />}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-medium text-muted">Its tasks are planned in</span>
+          <Segmented<"work" | "personal">
+            layoutId="project-schedule"
+            value={schedule}
+            onChange={setSchedule}
+            options={[
+              { value: "work", label: "Work hours" },
+              { value: "personal", label: "Personal time" },
+            ]}
+          />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Priority of its tasks">
             {(id) => (

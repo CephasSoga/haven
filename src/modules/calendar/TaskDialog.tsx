@@ -11,7 +11,15 @@ const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240];
 const CHUNKS = [15, 30, 45, 60, 90];
 
 export function newTaskDraft(p: Partial<TaskDraft> = {}): TaskDraft {
-  const draft: TaskDraft = { title: "", duration: 30, priority: "medium", type: "deep", schedule: "work", ...p };
+  const draft: TaskDraft = {
+    title: "",
+    duration: 30,
+    priority: "medium",
+    type: p.projectId ? "project" : "deep",
+    // Learning happens in your own time unless you say otherwise.
+    schedule: p.type === "learning" ? "personal" : "work",
+    ...p,
+  };
   // Anything over two hours goes in sittings of an hour or more, unless told otherwise.
   if (draft.duration > 120 && !("chunk" in p)) draft.chunk = 60;
   return draft;
@@ -147,6 +155,29 @@ function TypePicker({ value, types, onChange }: { value: string; types: Record<s
   );
 }
 
+/** Work hours or personal time; a project that sets its hours decides for its tasks. */
+function ScheduleChoice({ f, patch }: { f: TaskDraft; patch: (p: Partial<TaskDraft>) => void }) {
+  const project = useCalendar((s) => (f.projectId ? s.projects.find((p) => p.id === f.projectId) : undefined));
+  if (project?.schedule)
+    return (
+      <p className="rounded-xl bg-sunken px-4 py-3 text-[13px] text-muted">
+        In {project.schedule === "work" ? "work hours" : "personal time"}, like every task of {project.name}. Change it on the project.
+      </p>
+    );
+  return (
+    <Segmented
+      layoutId="task-schedule"
+      className="w-full"
+      value={f.schedule}
+      onChange={(schedule) => patch({ schedule })}
+      options={[
+        { value: "work", label: "Work hours" },
+        { value: "personal", label: "Personal time" },
+      ]}
+    />
+  );
+}
+
 /** Which project it's part of, its stage, what it waits for, and whether it's begun. */
 function ProjectFields({ f, patch }: { f: TaskDraft; patch: (p: Partial<TaskDraft>) => void }) {
   const projects = useCalendar((s) => s.projects);
@@ -169,7 +200,13 @@ function ProjectFields({ f, patch }: { f: TaskDraft; patch: (p: Partial<TaskDraf
                 onChange={(e) => {
                   const next = e.target.value || undefined;
                   // A new project: its own stages, and only its own tasks to wait for.
-                  patch({ projectId: next, stageId: undefined, blockedBy: next ? f.blockedBy?.filter((b) => tasks.find((t) => t.id === b)?.projectId === next) : f.blockedBy });
+                  patch({
+                    projectId: next,
+                    stageId: undefined,
+                    blockedBy: next ? f.blockedBy?.filter((b) => tasks.find((t) => t.id === b)?.projectId === next) : f.blockedBy,
+                    // Tasks in a project are of the Project type.
+                    ...(next ? { type: "project" } : f.type === "project" ? { type: "deep" } : {}),
+                  });
                 }}
               >
                 <option value="">None</option>
@@ -416,26 +453,23 @@ export function TaskDialog({ draft, onClose }: { draft: TaskDraft | null; onClos
         </Field>
 
         <Field label="Type of work">
-          {() => <TypePicker value={f.type} types={types} onChange={(type) => patch({ type })} />}
+          {() => (
+            <TypePicker
+              value={f.type}
+              types={types}
+              // Picking Learning moves a new task to personal time (it can still be moved back).
+              onChange={(type) => patch({ type, ...(type === "learning" && !f.id ? { schedule: "personal" as const } : {}) })}
+            />
+          )}
         </Field>
 
         <ProjectFields f={f} patch={patch} />
 
         <Field label="When can it happen?">
           {() => (
-            <Segmented
-              layoutId="task-schedule"
-              className="w-full"
-              value={f.schedule}
-              onChange={(schedule) => patch({ schedule })}
-              options={[
-                { value: "work", label: "Work hours" },
-                { value: "personal", label: "Personal time" },
-              ]}
-            />
+            <ScheduleChoice f={f} patch={patch} />
           )}
         </Field>
-
         <div className="grid grid-cols-2 gap-3">
           <Field label="Deadline">
             {(id) => <DateField id={id} clearable placeholder="None" value={f.deadline ?? ""} onChange={(v) => patch({ deadline: v || undefined })} />}

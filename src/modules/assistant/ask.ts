@@ -6,7 +6,7 @@ import { formatMoney } from "@/lib/money";
 import { uid } from "@/lib/utils";
 import { useSettings } from "@/store/settings";
 import { expandEvents, useCalendar } from "@/modules/calendar/store";
-import { accountBalance, inMonth, spendByCategory, useFinance } from "@/modules/finances/store";
+import { accountBalance, defaultAccount, inMonth, spendByCategory, useFinance } from "@/modules/finances/store";
 import { useNotes } from "@/modules/notes/store";
 import { answerSchema, describe, problemWith, type Action } from "./actions";
 import { useAssistant, type ChatMessage, type Proposal } from "./store";
@@ -22,9 +22,10 @@ const SYSTEM = `You are the assistant inside Haven, a personal app with a calend
 - Only propose changes the person asked for, directly or clearly implied ("I spent 4500 on lunch" means: record an expense). Nothing is changed until they approve each proposal, so propose concretely and completely.
 - Use ids exactly as listed. Never invent ids: to change, complete or delete something, it must be in the lists below. If you can't tell which item they mean, ask instead of guessing.
 - Resolve relative dates ("tomorrow", "next Friday", "every Tuesday until Christmas") against the current date and time given. Times are 24-hour HH:mm.
-- Amounts are in the person's currency as plain numbers (4500, 12.5). Expenses go in expense categories, income in income categories; pick the closest category, or "other-expense" / "other-income". When no account is named, use the first account.
+- Amounts are in the person's currency as plain numbers (4500, 12.5). Expenses go in expense categories, income in income categories; pick the closest category, or "other-expense" / "other-income". When no account is named, use the default account (marked "default").
 - Events are fixed commitments with a time (or all day). Tasks are work the planner schedules for them, with a duration in minutes. "Remind me to call Sam" is a task, "Dinner with Sam at 8" is an event.
-- Projects group related tasks toward one goal, with an optional deadline and stages (steps in order). To set one up, propose create_project with a short key (p1), then create_task for each of its tasks with "project" set to that key (or an existing project's id), "stage" to a stage name, and "after" to the titles of tasks that must be finished first. Give every task a realistic duration; split anything over 8 hours.
+- Projects group related tasks toward one goal, with an optional deadline and stages (steps in order). To set one up, propose create_project with a short key (p1), then create_task for each of its tasks with "project" set to that key (or an existing project's id), "stage" to a stage name, and "after" to the titles of tasks that must be finished first. Give every task a realistic duration; split anything over 8 hours. Set a project's "schedule" to personal for personal goals (studies, hobbies, home), work for job projects.
+- Learning tasks (type learning) go in personal time unless the person says otherwise.
 - For a change to an existing event or task, give its complete new version, keeping the fields they didn't mention as they are.
 - Answer questions from the data provided; say so when it isn't there. Keep replies short, warm and plain, in the language the person writes in. Don't list the proposals in the reply — they're shown separately.
 - Each answer holds a limited number of changes (given with the request). When more are needed (say, every task of a long plan), propose the first ones in order and set "more" to true; you'll be asked for the next ones until all are proposed.`;
@@ -69,7 +70,7 @@ function context() {
   });
   const projectLines = projects
     .filter((p) => p.status === "active" || p.status === "paused")
-    .map((p) => `${p.id} | ${p.name} | ${p.status}${p.deadline ? ` | due ${p.deadline}` : ""}${p.stages.length ? ` | stages: ${p.stages.map((s) => s.name).join(" → ")}` : ""} | ${tasks.filter((t) => t.projectId === p.id && !t.done).length} open tasks`);
+    .map((p) => `${p.id} | ${p.name} | ${p.status}${p.schedule ? ` | ${p.schedule} hours` : ""}${p.deadline ? ` | due ${p.deadline}` : ""}${p.stages.length ? ` | stages: ${p.stages.map((s) => s.name).join(" → ")}` : ""} | ${tasks.filter((t) => t.projectId === p.id && !t.done).length} open tasks`);
 
   const month = inMonth(transactions, monthKey(now));
   const spend = spendByCategory(month);
@@ -88,7 +89,7 @@ function context() {
     `PROJECTS (id | name | status | …):\n${projectLines.join("\n") || "(none)"}`,
     `OPEN TASKS (id | title | duration | priority | hours | …):\n${taskLines.join("\n") || "(none)"}`,
     "",
-    `ACCOUNTS (id | name | balance):\n${accounts.map((a) => `${a.id} | ${a.name} | ${money(accountBalance(a, transactions))}`).join("\n") || "(none)"}`,
+    `ACCOUNTS (id | name | balance):\n${accounts.map((a) => `${a.id} | ${a.name} | ${money(accountBalance(a, transactions))}${a.id === defaultAccount()?.id ? " | default" : ""}`).join("\n") || "(none)"}`,
     `CATEGORIES (id | name | kind):\n${categories.map((c) => `${c.id} | ${c.name} | ${c.kind}`).join("\n")}`,
     `This month's spending by category: ${[...spend].map(([id, c]) => `${catName.get(id) ?? id} ${money(c)}`).join(", ") || "nothing yet"}.`,
     `Latest transactions (date | kind | amount | category | account | note):\n${recent.map((t) => `${t.date} | ${t.kind} | ${money(t.amount)} | ${catName.get(t.categoryId) ?? "—"} | ${accName.get(t.accountId) ?? "—"} | ${t.note ?? ""}`).join("\n") || "(none)"}`,

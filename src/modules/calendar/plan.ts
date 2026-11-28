@@ -66,8 +66,10 @@ export type Block = {
 
 export const isMoney = (b: Block) => b.kind === "bill" || b.kind === "renewal";
 
+/** A task's colour on the calendar: its project's, or else its type's. */
 export function taskColor(t: Task) {
-  return taskTypes()[t.type]?.color ?? "slate";
+  const project = t.projectId ? useCalendar.getState().projects.find((p) => p.id === t.projectId) : undefined;
+  return project?.color ?? taskTypes()[t.type]?.color ?? "slate";
 }
 
 export function eventBlock(e: CalendarEvent): Block {
