@@ -3,7 +3,8 @@ import { ask } from "@/components/confirm";
 import { useSearchParams } from "react-router";
 import { format, formatDistanceToNowStrict, isThisYear, isToday, isYesterday } from "date-fns";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, Check, ChevronLeft, Folder, FolderPlus, Hash, NotebookPen, Pencil, Pin, PinOff, Plus, Podcast, Search, Trash2, X } from "lucide-react";
+import { BookOpen, Check, ChevronLeft, Folder, FolderPlus, Hash, NotebookPen, Pencil, Pin, PinOff, Plus, Podcast, Search, Sigma, Trash2, X } from "lucide-react";
+import { MarkdownNote } from "./NoteMarkdown";
 import { Button, Card, EmptyState, IconButton, Input, PageHeader } from "@/components/ui";
 import { cn, swatch, SWATCHES } from "@/lib/utils";
 import { compareNotes, isBlank, preview, tagsOf, useNotes, type Note, type NoteGroup } from "./store";
@@ -394,6 +395,15 @@ function NoteEditor({
             />
           ))}
         </div>
+        <button
+          type="button"
+          onClick={() => onChange({ markdown: !note.markdown })}
+          aria-pressed={!!note.markdown}
+          title={note.markdown ? "Markdown & maths: on (the note is shown formatted)" : "Write this note in Markdown, with LaTeX maths"}
+          className={cn("mr-1 flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-semibold transition-colors", note.markdown ? "bg-ink text-canvas" : "text-muted hover:bg-sunken hover:text-ink")}
+        >
+          <Sigma className="size-3.5" /> MD
+        </button>
         <IconButton label={note.pinned ? "Unpin" : "Pin"} onClick={() => onChange({ pinned: !note.pinned })} className={note.pinned ? "text-ink" : undefined}>
           {note.pinned ? <PinOff className="size-[18px]" /> : <Pin className="size-[18px]" />}
         </IconButton>
@@ -416,14 +426,18 @@ function NoteEditor({
           placeholder="Untitled"
           className="w-full bg-transparent font-serif text-[40px] leading-tight tracking-tight placeholder:text-faint/60 focus:outline-none"
         />
-        <textarea
-          ref={body}
-          value={note.body}
-          onChange={(e) => onChange({ body: e.target.value })}
-          placeholder="Start writing… use #tags to group notes."
-          rows={8}
-          className="mt-3 block w-full resize-none overflow-hidden bg-transparent text-[16px] leading-7 placeholder:text-faint focus:outline-none"
-        />
+        {note.markdown ? (
+          <MarkdownNote value={note.body} onChange={(b) => onChange({ body: b })} textarea={body} />
+        ) : (
+          <textarea
+            ref={body}
+            value={note.body}
+            onChange={(e) => onChange({ body: e.target.value })}
+            placeholder="Start writing… use #tags to group notes."
+            rows={8}
+            className="mt-3 block w-full resize-none overflow-hidden bg-transparent text-[16px] leading-7 placeholder:text-faint focus:outline-none"
+          />
+        )}
         <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-[12px] text-faint">
           {tags.map((t) => (
             <span key={t} className="rounded-full px-2 py-0.5 font-medium" style={{ background: s.soft, color: s.fg }}>

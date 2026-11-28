@@ -10,6 +10,8 @@ export type Note = {
   pinned: boolean;
   /** The group it's filed in; none = ungrouped */
   groupId?: string;
+  /** Written in Markdown (with LaTeX maths), shown formatted */
+  markdown?: boolean;
   /** epoch ms */
   createdAt: number;
   updatedAt: number;
