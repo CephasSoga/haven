@@ -3,10 +3,11 @@ import { motion } from "motion/react";
 import { useMoney } from "@/lib/money";
 import { swatch } from "@/lib/utils";
 import { ACCOUNT_KINDS } from "./icons";
-import { accountBalance, touches, useFinance, type Account } from "./store";
+import { accountBalance, defaultAccount, touches, useFinance, type Account } from "./store";
 
 export function AccountsTab({ onEdit }: { onEdit: (a: Account | "new") => void }) {
   const { accounts, transactions } = useFinance();
+  const defaultId = useFinance((s) => defaultAccount(s)?.id);
   const money = useMoney();
 
   return (
@@ -30,7 +31,10 @@ export function AccountsTab({ onEdit }: { onEdit: (a: Account | "new") => void }
             <div className="pointer-events-none absolute -right-10 -top-16 size-48 rounded-full bg-white/15 blur-2xl" />
             <div className="pointer-events-none absolute -bottom-20 -left-10 size-48 rounded-full bg-black/10 blur-2xl" />
             <div className="relative flex items-center justify-between">
-              <span className="text-[13px] font-medium text-white/80">{kind.label}</span>
+              <span className="flex items-center gap-2 text-[13px] font-medium text-white/80">
+                {kind.label}
+                {a.id === defaultId && accounts.length > 1 && <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold text-white">Default</span>}
+              </span>
               <Icon className="size-5 text-white/80" />
             </div>
             <div className="relative">

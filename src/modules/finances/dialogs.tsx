@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { ask } from "@/components/confirm";
 import { Trash2 } from "lucide-react";
-import { Button, ColorPicker, Field, Input, Modal, Segmented, Select } from "@/components/ui";
+import { Button, ColorPicker, Field, Input, Modal, Segmented, Select, Switch } from "@/components/ui";
 import { centsToInput, parseAmount } from "@/lib/money";
 import { cn, swatch } from "@/lib/utils";
 import { ACCOUNT_KINDS, CATEGORY_ICONS, type AccountKind } from "./icons";
-import { useFinance, type Account, type Category } from "./store";
+import { defaultAccount, useFinance, type Account, type Category } from "./store";
 
 export type CategoryDraft = Omit<Category, "id"> & { id?: string };
 
@@ -117,15 +117,18 @@ export function CategoryDialog({ draft, onClose }: { draft: CategoryDraft | null
 export type AccountDraft = Omit<Account, "id"> & { id?: string };
 
 export function AccountDialog({ draft, onClose }: { draft: AccountDraft | null; onClose: () => void }) {
-  const { saveAccount, removeAccount, accounts } = useFinance();
+  const { saveAccount, removeAccount, accounts, setDefaultAccount } = useFinance();
+  const currentDefault = useFinance((s) => defaultAccount(s)?.id);
   const [form, setForm] = useState(draft);
   const [opening, setOpening] = useState("");
+  const [makeDefault, setMakeDefault] = useState(false);
   const [prev, setPrev] = useState(draft);
   if (draft !== prev) {
     setPrev(draft);
     if (draft) {
       setForm(draft);
       setOpening(draft.opening ? centsToInput(draft.opening) : "");
+      setMakeDefault(!!draft.id && draft.id === defaultAccount()?.id);
     }
   }
   // `form` outlives `draft` so the dialog keeps its content during the exit animation.
@@ -136,7 +139,10 @@ export function AccountDialog({ draft, onClose }: { draft: AccountDraft | null; 
 
   const submit = () => {
     if (invalid) return;
+    const before = new Set(accounts.map((a) => a.id));
     saveAccount({ ...f, name: f.name.trim(), opening: parseAmount(opening) ?? 0 });
+    const id = f.id ?? useFinance.getState().accounts.find((a) => !before.has(a.id))?.id;
+    if (makeDefault && id) setDefaultAccount(id);
     onClose();
   };
 
@@ -192,6 +198,11 @@ export function AccountDialog({ draft, onClose }: { draft: AccountDraft | null; 
           </Field>
         </div>
         <Field label="Color">{() => <ColorPicker value={f.color} onChange={(color) => patch({ color })} />}</Field>
+        {f.id && f.id === currentDefault && accounts.length > 1 ? (
+          <p className="text-[13px] text-muted">This is your default account: new transactions, bills and subscriptions use it unless you pick another. To change it, make another account the default.</p>
+        ) : (
+          <Switch label="Default account: used for new transactions, bills and subscriptions unless you pick another" checked={makeDefault || (!!f.id && f.id === currentDefault)} onChange={setMakeDefault} />
+        )}
         <button type="submit" hidden />
       </form>
     </Modal>

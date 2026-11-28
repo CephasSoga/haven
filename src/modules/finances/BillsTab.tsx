@@ -11,7 +11,7 @@ import { useSettings } from "@/store/settings";
 import { cycleLabel, daysUntil, perMonth as perMonthOf, whenLabel } from "@/modules/subscriptions/store";
 import { CycleField } from "@/modules/subscriptions/CycleField";
 import { categoryIcon } from "./icons";
-import { useFinance, type Bill } from "./store";
+import { defaultAccount, useFinance, type Bill } from "./store";
 import { DateField } from "@/components/pickers";
 
 export type BillDraft = Omit<Bill, "id"> & { id?: string };
@@ -39,7 +39,7 @@ export function BillsTab({ onEdit }: { onEdit: (b: BillDraft) => void }) {
   const next30 = sorted.filter((b) => daysUntil(b.due) <= 30);
   const perMonth = bills.reduce((s, b) => s + perMonthOf(b, b.amount), 0);
   const fresh = () =>
-    newBillDraft(accounts[0]?.id ?? "", (categories.find((c) => c.id === "utilities") ?? categories.find((c) => c.kind === "expense"))?.id ?? "");
+    newBillDraft(defaultAccount()?.id ?? "", (categories.find((c) => c.id === "utilities") ?? categories.find((c) => c.kind === "expense"))?.id ?? "");
 
   const pay = (b: Bill) => {
     payBill(b.id);

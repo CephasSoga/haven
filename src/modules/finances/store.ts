@@ -91,8 +91,16 @@ type FinanceState = FinanceData & {
   payBill: (id: string, on?: string) => void;
   /** Moves the bill to its next due date without recording a payment. */
   skipBill: (id: string) => void;
-  replaceAll: (data: FinanceData & { rules?: Rule[]; bills?: Bill[] }) => void;
+  replaceAll: (data: FinanceData & { rules?: Rule[]; bills?: Bill[]; defaultAccountId?: string }) => void;
+  /** The account money goes to or from when none is named */
+  defaultAccountId?: string;
+  setDefaultAccount: (id: string) => void;
 };
+
+/** The account to use when none is named: the one you chose, else the first. */
+export function defaultAccount(s: Pick<FinanceState, "accounts" | "defaultAccountId"> = useFinance.getState()) {
+  return s.accounts.find((a) => a.id === s.defaultAccountId) ?? s.accounts[0];
+}
 
 function upsert<T extends { id: string }>(list: T[], draft: Draft<T>): T[] {
   if (draft.id) return list.map((x) => (x.id === draft.id ? ({ ...draft } as T) : x));
@@ -143,16 +151,20 @@ export const useFinance = create<FinanceState>()(
       removeTransaction: (id) => set((s) => ({ transactions: s.transactions.filter((t) => t.id !== id) })),
       saveAccount: (a) => set((s) => ({ accounts: upsert(s.accounts, a) })),
       // Removing an account removes its transactions (and transfers to it) too; the UI confirms first.
-      // Bills paid from it move to the first remaining account.
+      // Bills paid from it move to the default account (or the first one left).
       removeAccount: (id) =>
         set((s) => {
           const accounts = s.accounts.filter((a) => a.id !== id);
+          const defaultAccountId = s.defaultAccountId === id ? undefined : s.defaultAccountId;
+          const fallback = defaultAccount({ accounts, defaultAccountId })?.id ?? "";
           return {
             accounts,
+            defaultAccountId,
             transactions: s.transactions.filter((t) => t.accountId !== id && t.toAccountId !== id),
-            bills: s.bills.map((b) => (b.accountId === id ? { ...b, accountId: accounts[0]?.id ?? "" } : b)),
+            bills: s.bills.map((b) => (b.accountId === id ? { ...b, accountId: fallback } : b)),
           };
         }),
+      setDefaultAccount: (id) => set({ defaultAccountId: id }),
       saveCategory: (c) => set((s) => ({ categories: upsert(s.categories, c) })),
       // Transactions in a removed category fall back to that kind's "Other".
       removeCategory: (id) =>
@@ -174,7 +186,7 @@ export const useFinance = create<FinanceState>()(
           return { transactions: [...s.transactions, tx], bills: s.bills.map((x) => (x.id === id ? { ...x, due: nextDue(x) } : x)) };
         }),
       skipBill: (id) => set((s) => ({ bills: s.bills.map((x) => (x.id === id ? { ...x, due: nextDue(x) } : x)) })),
-      replaceAll: ({ rules, bills, ...data }) => set((s) => ({ ...data, rules: rules ?? s.rules, bills: bills ?? s.bills })),
+      replaceAll: ({ rules, bills, ...data }) => set((s) => ({ ...data, rules: rules ?? s.rules, bills: bills ?? s.bills, defaultAccountId: data.defaultAccountId })),
     }),
     {
       name: "haven:finances",

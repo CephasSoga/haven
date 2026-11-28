@@ -6,7 +6,7 @@ import { useMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { guessCategory, ruleKeyFor, sortWithClaude, type Guess } from "./categorize";
 import { applyMapping, decode, fingerprint, parseStatement, tidy, type DateOrder, type Mapping, type RawTx, type Table } from "./importers";
-import { useFinance, type TxKind } from "./store";
+import { defaultAccount, useFinance, type TxKind } from "./store";
 
 type Row = {
   key: string;
@@ -33,7 +33,7 @@ export function ImportDialog({ open, onClose, onDone }: { open: boolean; onClose
   const ai = useAssistant();
   const money = useMoney();
   const [step, setStep] = useState<"pick" | "map" | "review">("pick");
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [accountId, setAccountId] = useState(defaultAccount()?.id ?? "");
   const [source, setSource] = useState<Source | null>(null);
   const [mapping, setMapping] = useState<Mapping | null>(null);
   const [rows, setRows] = useState<Row[]>([]);

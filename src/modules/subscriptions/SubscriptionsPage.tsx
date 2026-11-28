@@ -9,7 +9,7 @@ import { centsToInput, currencySymbol, parseAmount, useMoney } from "@/lib/money
 import { parseDay, todayKey } from "@/lib/dates";
 import { cn, swatch } from "@/lib/utils";
 import { useSettings } from "@/store/settings";
-import { useFinance } from "@/modules/finances/store";
+import { defaultAccount, useFinance } from "@/modules/finances/store";
 import { CycleField } from "./CycleField";
 import { markPaid } from "./payments";
 import { detect, findService, SERVICES, type Service, type Suggestion } from "./services";
@@ -551,7 +551,7 @@ function SubDialog({ draft, onClose }: { draft: SubDraft | null; onClose: () => 
           <Field label="Paid with">{(id) => <Input id={id} value={f.paidWith ?? ""} onChange={(e) => patch({ paidWith: e.target.value })} placeholder="e.g. Visa ••4242" />}</Field>
           <Field label="Paid from (in Finances)">
             {(id) => (
-              <Select id={id} value={f.accountId ?? accounts[0]?.id ?? ""} onChange={(e) => patch({ accountId: e.target.value })} disabled={!accounts.length}>
+              <Select id={id} value={f.accountId ?? defaultAccount()?.id ?? ""} onChange={(e) => patch({ accountId: e.target.value })} disabled={!accounts.length}>
                 {accounts.length ? accounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}

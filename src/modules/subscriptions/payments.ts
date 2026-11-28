@@ -2,13 +2,13 @@ import { format } from "date-fns";
 import { parseDay, todayKey } from "@/lib/dates";
 import { showNotice } from "@/lib/notices";
 import { uid } from "@/lib/utils";
-import { useFinance } from "@/modules/finances/store";
+import { defaultAccount, useFinance } from "@/modules/finances/store";
 import { useSubscriptions, type Subscription } from "./store";
 
 /** The Finances account a subscription is paid from: its own choice, else the first account. */
 export function paymentAccount(s: Subscription) {
   const { accounts } = useFinance.getState();
-  return accounts.find((a) => a.id === s.accountId) ?? accounts[0];
+  return accounts.find((a) => a.id === s.accountId) ?? defaultAccount();
 }
 
 /**

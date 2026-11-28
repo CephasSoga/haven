@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronLeft, ChevronRight, FileUp, Plus } from "lucide-react";
 import { Button, IconButton, PageHeader, Segmented } from "@/components/ui";
 import { dayKey, parseDay } from "@/lib/dates";
-import { useFinance, type Transaction } from "./store";
+import { defaultAccount, useFinance, type Transaction } from "./store";
 import { Overview } from "./Overview";
 import { TransactionsTab } from "./TransactionsTab";
 import { BudgetsTab } from "./BudgetsTab";
@@ -17,7 +17,7 @@ import { BillDialog, BillsTab, type BillDraft } from "./BillsTab";
 type Tab = "overview" | "transactions" | "budgets" | "bills" | "accounts";
 
 export function FinancesPage() {
-  const { accounts, categories } = useFinance();
+  const { categories } = useFinance();
   const [tab, setTab] = useState<Tab>("overview");
   const [month, setMonth] = useState(() => new Date());
   const [txDraft, setTxDraft] = useState<TxDraft | null>(null);
@@ -32,7 +32,7 @@ export function FinancesPage() {
     setTxDraft({
       kind: "expense",
       categoryId: categories.find((c) => c.kind === "expense")?.id ?? "",
-      accountId: accounts[0]?.id ?? "",
+      accountId: defaultAccount()?.id ?? "",
       // Default to today, or to the 1st of the month being viewed.
       date: dayKey(isSameMonth(month, now) ? now : new Date(month.getFullYear(), month.getMonth(), 1)),
     });

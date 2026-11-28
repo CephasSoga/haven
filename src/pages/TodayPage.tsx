@@ -16,7 +16,7 @@ import { buildBlocks, slotsUntilNow, useNow, usePlan, type Block } from "@/modul
 import { TaskDialog, newTaskDraft } from "@/modules/calendar/TaskDialog";
 import { TransactionDialog, type TxDraft } from "@/modules/finances/TransactionDialog";
 import { TxRow } from "@/modules/finances/parts";
-import { inMonth, sortTransactions, spendByCategory, totalBalance, totals, useFinance, type Transaction } from "@/modules/finances/store";
+import { defaultAccount, inMonth, sortTransactions, spendByCategory, totalBalance, totals, useFinance, type Transaction } from "@/modules/finances/store";
 import { compareNotes, preview, useNotes } from "@/modules/notes/store";
 import { useLibrary } from "@/modules/library/store";
 import { useFeed } from "@/modules/feed/store";
@@ -102,7 +102,7 @@ export function TodayPage() {
       kind: "expense",
       date: today,
       categoryId: fin.categories.find((c) => c.kind === "expense")?.id ?? "",
-      accountId: fin.accounts[0]?.id ?? "",
+      accountId: defaultAccount(fin)?.id ?? "",
     });
   const openTx = (tx: Transaction) => setTxDraft({ ...tx });
 
