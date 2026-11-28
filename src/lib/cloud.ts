@@ -37,14 +37,40 @@ function toAccount(u: User): Account {
   return { id: u.id, email: u.email ?? "", name: (u.user_metadata?.name as string | undefined) ?? "" };
 }
 
-/** Follows the session: restored on launch, refreshed in the background, cleared on sign-out. */
+/** The account of the session saved on this device, if there is one (whether or not it has expired). */
+function savedUser(): User | null {
+  try {
+    const raw = localStorage.getItem("haven:auth");
+    const s = raw ? (JSON.parse(raw) as { user?: User; currentSession?: { user?: User } }) : null;
+    return s?.user ?? s?.currentSession?.user ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** A failure to reach the server (offline, DNS, timeout), as opposed to the server saying no. */
+const unreachable = (e: AuthError | null) => !!e && (e.name === "AuthRetryableFetchError" || /fetch|network|failed to|timeout|offline/i.test(e.message) || !navigator.onLine);
+
+/**
+ * Follows the session: restored on launch, refreshed in the background, cleared on sign-out.
+ *
+ * Haven opens straight away with the session saved on this device, even offline: renewing an expired one needs
+ * the internet, and waiting for it (or treating "can't reach the server" as "signed out") used to lock you out of
+ * everything that works without a connection. It's renewed when the connection comes back; only the server saying
+ * the session is over signs you out.
+ */
 export function startAuth() {
   if (!supabase) return;
-  supabase.auth.getSession().then(({ data }) => {
-    useAuth.setState(data.session ? { status: "signed-in", account: toAccount(data.session.user) } : { status: "signed-out", account: null });
+  const saved = savedUser();
+  if (saved) useAuth.setState({ status: "signed-in", account: toAccount(saved) });
+  supabase.auth.getSession().then(({ data, error }) => {
+    if (data.session) useAuth.setState({ status: "signed-in", account: toAccount(data.session.user) });
+    else if (!(saved && unreachable(error))) useAuth.setState({ status: "signed-out", account: null });
   });
-  supabase.auth.onAuthStateChange((_event, session) => {
-    useAuth.setState(session ? { status: "signed-in", account: toAccount(session.user) } : { status: "signed-out", account: null });
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (session) useAuth.setState({ status: "signed-in", account: toAccount(session.user) });
+    // A missing session is only a sign-out when it really is one (not a refresh that couldn't reach the server).
+    else if (event === "SIGNED_OUT" || !savedUser()) useAuth.setState({ status: "signed-out", account: null });
   });
 }
 
