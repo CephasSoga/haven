@@ -27,6 +27,7 @@ import { TaskDialog, newTaskDraft } from "./TaskDialog";
 import { HoursDialog } from "./HoursDialog";
 import { TimeInsights } from "./TimeInsights";
 import { dueBlocks, mergeBlocks } from "./dues";
+import { useLocked } from "@/lib/lock";
 import { useNavigate } from "react-router";
 import { formatMoney } from "@/lib/money";
 import { useFinance } from "@/modules/finances/store";
@@ -63,9 +64,11 @@ export function CalendarPage() {
     });
   }, [view, cursor, weekStartsOn]);
 
+  const lockedMoney = useLocked("finances");
+  const lockedSubs = useLocked("subscriptions");
   const blocks = useMemo(
-    () => mergeBlocks(buildBlocks(days, events, tasks, plan), dueBlocks(days, bills, subs, (c) => formatMoney(c, currency))),
-    [days, events, tasks, plan, bills, subs, currency],
+    () => mergeBlocks(buildBlocks(days, events, tasks, plan), dueBlocks(days, lockedMoney ? [] : bills, lockedSubs ? [] : subs, (c) => formatMoney(c, currency))),
+    [days, events, tasks, plan, bills, subs, currency, lockedMoney, lockedSubs],
   );
 
   const step = (dir: 1 | -1) =>

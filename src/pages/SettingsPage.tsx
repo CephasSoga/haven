@@ -3,7 +3,9 @@ import { ask } from "@/components/confirm";
 import { Check, Download, Eye, EyeOff, Monitor, Moon, Sparkles, Sun, Upload } from "lucide-react";
 import { Button, Card, Input, PageHeader, Segmented, Select, Switch } from "@/components/ui";
 import { sampleEvents, sampleFinances, sampleNotes, sampleTasks } from "@/lib/sample";
-import { useSettings, type Theme } from "@/store/settings";
+import { THEMES, useSettings, type Theme } from "@/store/settings";
+import { cn } from "@/lib/utils";
+import { LockedSection, PrivacyLockSection } from "@/components/PrivacyLock";
 import { useCalendar } from "@/modules/calendar/store";
 import { DEFAULT_ACCOUNTS, DEFAULT_CATEGORIES, useFinance } from "@/modules/finances/store";
 import { fromPages, useNotes } from "@/modules/notes/store";
@@ -172,18 +174,13 @@ export function SettingsPage() {
       {onDesktopApp && <DesktopSection />}
 
       <Section title="Appearance">
-        <Row title="Theme">
-          <Segmented<Theme>
-            layoutId="theme"
-            value={settings.theme}
-            onChange={(theme) => settings.set({ theme })}
-            options={[
-              { value: "light", label: <><Sun className="size-3.5" /> Light</> },
-              { value: "dark", label: <><Moon className="size-3.5" /> Dark</> },
-              { value: "system", label: <><Monitor className="size-3.5" /> Auto</> },
-            ]}
-          />
-        </Row>
+        <div className="flex flex-col gap-3 px-6 py-5">
+          <div>
+            <div className="text-sm font-medium">Theme</div>
+            <div className="text-[13px] text-muted">Auto follows your device: Light by day, Dark at night.</div>
+          </div>
+          <ThemePicker value={settings.theme} onChange={(theme) => settings.set({ theme })} />
+        </div>
       </Section>
 
       <Section title="Preferences">
@@ -207,7 +204,10 @@ export function SettingsPage() {
         </Row>
       </Section>
 
+      <PrivacyLockSection />
+
       <Section title="Your data">
+        <LockedSection what="Back up, restore and erase">
         <Row title="Back up" hint="Your data lives only in this browser. The backup includes your vault (still encrypted) and reading progress, but not book files.">
           <Button onClick={exportData}>
             <Download className="size-4" /> Export
@@ -270,6 +270,7 @@ export function SettingsPage() {
             Erase
           </Button>
         </Row>
+        </LockedSection>
       </Section>
 
       <AboutSection />
@@ -699,5 +700,53 @@ function AboutSection() {
         )}
       </Row>
     </Section>
+  );
+}
+
+/** Each theme as a small picture of itself: its background, a card, text and its accent. */
+function ThemePicker({ value, onChange }: { value: Theme; onChange: (t: Theme) => void }) {
+  const preview = (t: (typeof THEMES)[number]) => (
+    <div className="flex h-16 flex-col gap-1.5 rounded-xl p-2" style={{ background: t.canvas }}>
+      <div className="flex flex-1 flex-col justify-center gap-1 rounded-lg px-2" style={{ background: t.surface, border: `1px solid ${t.line}` }}>
+        <div className="h-1.5 w-3/5 rounded-full" style={{ background: t.ink, opacity: 0.85 }} />
+        <div className="h-1.5 w-2/5 rounded-full" style={{ background: t.ink, opacity: 0.35 }} />
+      </div>
+      <div className="flex items-center gap-1">
+        <span className="h-1.5 w-6 rounded-full" style={{ background: t.accent }} />
+        <span className="h-1.5 w-3 rounded-full" style={{ background: t.ink, opacity: 0.2 }} />
+      </div>
+    </div>
+  );
+  const light = THEMES.find((t) => t.id === "light")!;
+  const dark = THEMES.find((t) => t.id === "dark")!;
+  const card = (id: Theme, label: string, art: ReactNode, icon?: ReactNode) => (
+    <button
+      key={id}
+      type="button"
+      onClick={() => onChange(id)}
+      aria-pressed={value === id}
+      className={cn("flex flex-col gap-2 rounded-2xl border p-2 text-left transition-colors", value === id ? "border-transparent ring-2 ring-cal" : "border-line hover:border-line-strong")}
+    >
+      {art}
+      <span className="flex items-center gap-1.5 px-1 pb-0.5 text-[13px] font-medium">
+        {icon}
+        {label}
+        {value === id && <Check className="ml-auto size-3.5 text-cal" />}
+      </span>
+    </button>
+  );
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {card(
+        "system",
+        "Auto",
+        <div className="grid h-16 grid-cols-2 overflow-hidden rounded-xl">
+          <div>{preview(light)}</div>
+          <div>{preview(dark)}</div>
+        </div>,
+        <Monitor className="size-3.5 text-muted" />,
+      )}
+      {THEMES.map((t) => card(t.id, t.label, preview(t), t.dark ? <Moon className="size-3.5 text-muted" /> : <Sun className="size-3.5 text-muted" />))}
+    </div>
   );
 }

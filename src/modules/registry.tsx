@@ -1,5 +1,5 @@
 import { lazy, type ComponentType } from "react";
-import { CalendarDays, Clapperboard, FolderKanban, GraduationCap, Library, MessagesSquare, Mic, BookHeadphones, Newspaper, NotebookPen, Podcast, Repeat, Scale, Timer, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarDays, Clapperboard, FolderKanban, GraduationCap, Library, MessagesSquare, Mic, BookHeadphones, Newspaper, NotebookPen, Palette, Podcast, Repeat, Scale, Timer, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
 
 export type ModuleDef = {
   id: string;
@@ -13,11 +13,12 @@ export type ModuleDef = {
   page: ComponentType;
 };
 
-export type GroupId = "work" | "money" | "leisure" | "private";
+export type GroupId = "work" | "create" | "money" | "leisure" | "private";
 
 /** Menu sections, in order. */
 export const GROUPS: { id: GroupId; name: string }[] = [
   { id: "work", name: "Work" },
+  { id: "create", name: "Write & draw" },
   { id: "money", name: "Money" },
   { id: "leisure", name: "Read, watch & listen" },
   { id: "private", name: "Private" },
@@ -33,7 +34,8 @@ export const MODULES: ModuleDef[] = [
   { id: "calendar", name: "Calendar", path: "/calendar", icon: CalendarDays, accent: "var(--cal)", group: "work", page: lazy(() => import("./calendar/CalendarPage").then((m) => ({ default: m.CalendarPage }))) },
   { id: "projects", name: "Projects", path: "/projects", icon: FolderKanban, accent: "#4f6bed", group: "work", page: lazy(() => import("./projects/ProjectsPage").then((m) => ({ default: m.ProjectsPage }))) },
   { id: "focus", name: "Focus", path: "/focus", icon: Timer, accent: "#e0803a", group: "work", page: lazy(() => import("./focus/FocusPage").then((m) => ({ default: m.FocusPage }))) },
-  { id: "notes", name: "Notes", path: "/notes", icon: NotebookPen, accent: "var(--note)", group: "work", page: lazy(() => import("./notes/NotesPage").then((m) => ({ default: m.NotesPage }))) },
+  { id: "notes", name: "Notes", path: "/notes", icon: NotebookPen, accent: "var(--note)", group: "create", page: lazy(() => import("./notes/NotesPage").then((m) => ({ default: m.NotesPage }))) },
+  { id: "paint", name: "Paint", path: "/paint", icon: Palette, accent: "#e05a9b", group: "create", page: lazy(() => import("./paint/PaintPage").then((m) => ({ default: m.PaintPage }))) },
   { id: "meetings", name: "Meetings", path: "/meetings", icon: Mic, accent: "var(--neg)", group: "work", page: lazy(() => import("./meetings/MeetingsPage").then((m) => ({ default: m.MeetingsPage }))) },
   { id: "finances", name: "Finances", path: "/finances", icon: Wallet, accent: "var(--fin)", group: "money", page: lazy(() => import("./finances/FinancesPage").then((m) => ({ default: m.FinancesPage }))) },
   { id: "subscriptions", name: "Subscriptions", path: "/subscriptions", icon: Repeat, accent: "#d6589f", group: "money", page: lazy(() => import("./subscriptions/SubscriptionsPage").then((m) => ({ default: m.SubscriptionsPage }))) },

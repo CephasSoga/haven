@@ -18,6 +18,8 @@ import { TransactionDialog, type TxDraft } from "@/modules/finances/TransactionD
 import { TxRow } from "@/modules/finances/parts";
 import { defaultAccount, inMonth, sortTransactions, spendByCategory, totalBalance, totals, useFinance, type Transaction } from "@/modules/finances/store";
 import { compareNotes, preview, useNotes } from "@/modules/notes/store";
+import { useLocked } from "@/lib/lock";
+import { LockedHint } from "@/components/LockScreen";
 import { useLibrary } from "@/modules/library/store";
 import { useFeed } from "@/modules/feed/store";
 import { daysUntil, upcoming as upcomingRenewals, useSubscriptions, whenLabel } from "@/modules/subscriptions/store";
@@ -42,11 +44,19 @@ export function TodayPage() {
   const navigate = useNavigate();
   const books = useLibrary((s) => s.books);
   const subs = useSubscriptions((s) => s.subs);
-  const renewing = upcomingRenewals(subs, 7);
-  const billsDue = [...fin.bills].filter((b) => daysUntil(b.due) <= 7).sort((a, b) => a.due.localeCompare(b.due));
+  // Modules behind the privacy lock stay off this page until it's opened.
+  const lockedCal = useLocked("calendar");
+  const lockedMoney = useLocked("finances");
+  const lockedSubs = useLocked("subscriptions");
+  const lockedNotes = useLocked("notes");
+  const lockedFeed = useLocked("feed");
+  const lockedLibrary = useLocked("library");
+  const anyLocked = lockedCal || lockedMoney || lockedSubs || lockedNotes || lockedFeed || lockedLibrary;
+  const renewing = lockedSubs ? [] : upcomingRenewals(subs, 7);
+  const billsDue = lockedMoney ? [] : [...fin.bills].filter((b) => daysUntil(b.due) <= 7).sort((a, b) => a.due.localeCompare(b.due));
   const edition = useFeed((s) => s.editions.find((e) => e.date === todayKey()));
-  const headlines = edition ? [...edition.items].sort((a, b) => Number(!!b.lead) - Number(!!a.lead)).slice(0, 3) : [];
-  const currentBook = books.filter((b) => b.status === "reading").sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))[0];
+  const headlines = edition && !lockedFeed ? [...edition.items].sort((a, b) => Number(!!b.lead) - Number(!!a.lead)).slice(0, 3) : [];
+  const currentBook = lockedLibrary ? undefined : books.filter((b) => b.status === "reading").sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))[0];
   const money = useMoney();
   const [eventDraft, setEventDraft] = useState<EventDraft | null>(null);
   const [txDraft, setTxDraft] = useState<TxDraft | null>(null);
@@ -59,10 +69,12 @@ export function TodayPage() {
   const todays = useMemo(
     () =>
       // Finished events drop off: past their end, or an hour after the start when there's no end. All-day events stay.
-      (buildBlocks([parseDay(today)], events, tasks, plan).get(today) ?? []).filter(
-        (b) => b.kind !== "event" || !b.start || (b.end ? toMinutes(b.end) : toMinutes(b.start) + 60) > minute,
-      ),
-    [events, tasks, plan, today, minute],
+      lockedCal
+        ? []
+        : (buildBlocks([parseDay(today)], events, tasks, plan).get(today) ?? []).filter(
+            (b) => b.kind !== "event" || !b.start || (b.end ? toMinutes(b.end) : toMinutes(b.start) + 60) > minute,
+          ),
+    [events, tasks, plan, today, minute, lockedCal],
   );
   const upcoming = useMemo(() => {
     const days = Array.from({ length: 14 }, (_, i) => addDays(parseDay(today), i + 1));
@@ -80,7 +92,7 @@ export function TodayPage() {
 
   const isEmpty = events.length === 0 && tasks.length === 0 && fin.transactions.length === 0 && notes.length === 0;
   const pinnedNotes = [...notes].sort(compareNotes).filter((n) => n.pinned).slice(0, 3);
-  const shownNotes = pinnedNotes.length ? pinnedNotes : [...notes].sort(compareNotes).slice(0, 3);
+  const shownNotes = lockedNotes ? [] : pinnedNotes.length ? pinnedNotes : [...notes].sort(compareNotes).slice(0, 3);
   const openEvent = (id: string) => {
     const e = events.find((x) => x.id === id);
     if (e) setEventDraft({ ...e });
@@ -130,7 +142,7 @@ export function TodayPage() {
             : remaining === 0
               ? "That's everything on today's calendar. Nicely done."
               : `${remaining} ${remaining === 1 ? "thing" : "things"} left on your calendar today.`}{" "}
-          {t.expense > 0 && <>You've spent {money(t.expense)} so far in {format(now, "MMMM")}.</>}
+          {t.expense > 0 && !lockedMoney && <>You've spent {money(t.expense)} so far in {format(now, "MMMM")}.</>}
         </p>
       </motion.header>
 
@@ -195,6 +207,9 @@ export function TodayPage() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <motion.div {...rise(2)} className="flex flex-col gap-6">
+          {anyLocked && <LockedHint />}
+          {!lockedCal && (
+          <>
           <Card>
             <CardHeader
               title={<span className="flex items-center gap-2"><span className="size-2 rounded-full bg-cal" /> Today</span>}
@@ -255,9 +270,13 @@ export function TodayPage() {
               })}
             </ul>
           </Card>
+          </>
+          )}
         </motion.div>
 
         <motion.div {...rise(3)} className="flex flex-col gap-6">
+          {!lockedMoney && (
+          <>
           <Card className="relative overflow-hidden">
             <div
               className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full opacity-70 blur-3xl"
@@ -316,6 +335,8 @@ export function TodayPage() {
               ))}
             </div>
           </Card>
+          </>
+          )}
 
           {(renewing.length > 0 || billsDue.length > 0) && (
             <Card>
@@ -391,6 +412,7 @@ export function TodayPage() {
         </motion.div>
       </div>
 
+      {!lockedNotes && (
       <motion.section {...rise(4)} className="flex flex-col gap-3">
         <div className="flex items-end justify-between px-1">
           <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
@@ -432,6 +454,7 @@ export function TodayPage() {
           </button>
         </div>
       </motion.section>
+      )}
 
       <EventDialog draft={eventDraft} onClose={() => setEventDraft(null)} />
       <TransactionDialog draft={txDraft} onClose={() => setTxDraft(null)} />

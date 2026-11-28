@@ -12,8 +12,10 @@
       try {
         const s = JSON.parse(localStorage.getItem("haven:settings") || "{}");
         const t = (s.state && s.state.theme) || "system";
-        const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        const darkOnes = ["dark", "midnight", "forest", "black"];
+        const dark = darkOnes.includes(t) || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.classList.toggle("dark", dark);
+        if (t !== "system" && t !== "light" && t !== "dark") document.documentElement.dataset.theme = t;
       } catch (e) {}
     </script>
   </head>

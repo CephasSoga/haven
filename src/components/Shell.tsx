@@ -1,15 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, Ellipsis, Settings, Sun, type LucideIcon } from "lucide-react";
+import { ChevronDown, Ellipsis, Lock, LockOpen, Settings, Sun, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GROUPS, MODULES, type GroupId } from "@/modules/registry";
+import { lockNow, useLocked, useLockState } from "@/lib/lock";
 
-type NavItem = { path: string; name: string; icon: LucideIcon; accent: string; group?: GroupId };
+type NavItem = { path: string; name: string; icon: LucideIcon; accent: string; group?: GroupId; id?: string };
 
 const NAV: NavItem[] = [
   { path: "/", name: "Today", icon: Sun, accent: "var(--ink)" },
-  ...MODULES.map(({ path, name, icon, accent, group }) => ({ path, name, icon, accent, group })),
+  ...MODULES.map(({ id, path, name, icon, accent, group }) => ({ id, path, name, icon, accent, group })),
 ];
 /** Phone tabs; everything else lives behind "More". */
 const TAB_PATHS = ["/", "/assistant", "/morning", "/calendar"];
@@ -110,7 +111,24 @@ function SideLink({ item }: { item: NavItem }) {
       )}
       <Icon className="relative size-[18px]" style={{ color: active ? item.accent : undefined }} />
       <span className="relative">{item.name}</span>
+      {item.id && <NavLock id={item.id} />}
     </NavLink>
+  );
+}
+
+function NavLock({ id }: { id: string }) {
+  const locked = useLocked(id);
+  return locked ? <Lock className="relative ml-auto size-3.5 text-faint" aria-label="Locked" /> : null;
+}
+
+/** While the lock is open: one click closes it again. */
+function LockNowButton() {
+  const { configured, open } = useLockState();
+  if (!configured || !open) return null;
+  return (
+    <button onClick={lockNow} title="Lock now" aria-label="Lock now" className="ml-auto flex size-8 items-center justify-center rounded-lg text-muted hover:bg-sunken hover:text-ink">
+      <LockOpen className="size-4" />
+    </button>
   );
 }
 
@@ -141,7 +159,10 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="grain relative min-h-dvh">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col gap-6 px-4 py-6 md:flex">
-        <Logo />
+        <div className="flex items-center">
+          <Logo />
+          <LockNowButton />
+        </div>
         <nav className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
           <GroupedNav items={NAV} />
         </nav>
@@ -153,6 +174,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Mobile top bar */}
       <div className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-canvas/80 px-4 py-3 backdrop-blur-xl md:hidden">
         <Logo />
+        <LockNowButton />
       </div>
 
       <main className="relative z-10 md:pl-60">

@@ -6,6 +6,7 @@ import { PRIORITIES, PROJECT_STATUSES, repeatSummary, taskTypes, timeRange, useC
 import { createProject } from "@/modules/projects/logic";
 import { TRANSFER, useFinance, type Transaction } from "@/modules/finances/store";
 import { useNotes, type Note } from "@/modules/notes/store";
+import { isLocked } from "@/lib/lock";
 
 /**
  * What the assistant can do. The AI only *proposes* these; each is checked against your data,
@@ -200,6 +201,8 @@ const projectRef = (ref: string | null | undefined, siblings: Action[]) => {
 
 /** Why a proposal can't be applied as it stands, or null when it's fine. `siblings`: the other proposals of the same answer. */
 export function problemWith(a: Action, siblings: Action[] = []): string | null {
+  const area = a.kind.includes("event") || a.kind.includes("task") ? "calendar" : a.kind.includes("project") ? "projects" : a.kind === "add_transaction" ? "finances" : "notes";
+  if (isLocked(area)) return "That's behind the privacy lock";
   const { events, tasks, projects } = useCalendar.getState();
   const { accounts, categories } = useFinance.getState();
   const notes = useNotes.getState().notes;

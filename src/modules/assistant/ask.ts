@@ -5,6 +5,7 @@ import { dayKey, monthKey, todayKey } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { uid } from "@/lib/utils";
 import { useSettings } from "@/store/settings";
+import { isLocked } from "@/lib/lock";
 import { expandEvents, useCalendar } from "@/modules/calendar/store";
 import { accountBalance, defaultAccount, inMonth, spendByCategory, useFinance } from "@/modules/finances/store";
 import { useNotes } from "@/modules/notes/store";
@@ -83,21 +84,26 @@ function context() {
     name && `The person's name: ${name}.`,
     `Currency: ${currency}.`,
     "",
-    `EVENTS (id | title | first date | time | …):\n${eventLines.join("\n") || "(none)"}`,
-    `Coming up in the next two weeks:\n${upcoming.join("\n") || "(nothing)"}`,
+    ...(isLocked("calendar")
+      ? ["CALENDAR: locked by the person (privacy lock). You can't see or change it; say so if asked."]
+      : [`EVENTS (id | title | first date | time | …):\n${eventLines.join("\n") || "(none)"}`, `Coming up in the next two weeks:\n${upcoming.join("\n") || "(nothing)"}`]),
     "",
-    `PROJECTS (id | name | status | …):\n${projectLines.join("\n") || "(none)"}`,
-    `OPEN TASKS (id | title | duration | priority | hours | …):\n${taskLines.join("\n") || "(none)"}`,
+    ...(isLocked("projects") ? ["PROJECTS: locked (privacy lock)."] : [`PROJECTS (id | name | status | …):\n${projectLines.join("\n") || "(none)"}`]),
+    ...(isLocked("calendar") ? [] : [`OPEN TASKS (id | title | duration | priority | hours | …):\n${taskLines.join("\n") || "(none)"}`]),
     "",
+    ...(isLocked("finances") ? ["FINANCES: locked by the person (privacy lock). You can't see or change them; say so if asked."] : [
     `ACCOUNTS (id | name | balance):\n${accounts.map((a) => `${a.id} | ${a.name} | ${money(accountBalance(a, transactions))}${a.id === defaultAccount()?.id ? " | default" : ""}`).join("\n") || "(none)"}`,
     `CATEGORIES (id | name | kind):\n${categories.map((c) => `${c.id} | ${c.name} | ${c.kind}`).join("\n")}`,
     `This month's spending by category: ${[...spend].map(([id, c]) => `${catName.get(id) ?? id} ${money(c)}`).join(", ") || "nothing yet"}.`,
     `Latest transactions (date | kind | amount | category | account | note):\n${recent.map((t) => `${t.date} | ${t.kind} | ${money(t.amount)} | ${catName.get(t.categoryId) ?? "—"} | ${accName.get(t.accountId) ?? "—"} | ${t.note ?? ""}`).join("\n") || "(none)"}`,
+    ]),
     "",
-    `NOTES (id | title | beginning):\n${notes
-      .slice(0, size.notes)
-      .map((n) => `${n.id} | ${n.title || "Untitled"} | ${n.body.replace(/\s+/g, " ").slice(0, size.preview)}`)
-      .join("\n") || "(none)"}`,
+    isLocked("notes")
+      ? "NOTES: locked by the person (privacy lock). You can't see or change them; say so if asked."
+      : `NOTES (id | title | beginning):\n${notes
+          .slice(0, size.notes)
+          .map((n) => `${n.id} | ${n.title || "Untitled"} | ${n.body.replace(/\s+/g, " ").slice(0, size.preview)}`)
+          .join("\n") || "(none)"}`,
   ]
     .filter((l) => typeof l === "string")
     .join("\n");

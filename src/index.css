@@ -62,6 +62,159 @@
   --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.3), 0 24px 64px -16px rgb(0 0 0 / 0.7);
 }
 
+
+/* ---------- More themes (on top of light or dark: dark-based ones also carry the .dark class) ---------- */
+[data-theme="paper"] {
+  --canvas: #f3ebdd;
+  --surface: #fbf6ec;
+  --sunken: #ebe1cf;
+  --raised: #fdf9f1;
+  --line: #e1d4be;
+  --line-strong: #d1c0a4;
+  --ink: #2e2318;
+  --muted: #75624b;
+  --faint: #a6937a;
+  --primary: #3a2b1d;
+  --on-primary: #fbf6ec;
+  --ring: rgb(181 98 58 / 0.35);
+  --cal: #b5623a;
+  --cal-soft: #f2dfcf;
+  --fin: #4c7c48;
+  --fin-soft: #e1ebd6;
+  --note: #9d6d1a;
+  --note-soft: #f0e2c2;
+  --pos: #4c7c48;
+  --neg: #bf4436;
+  --shadow-sm: 0 1px 2px rgb(62 44 22 / 0.05), 0 1px 1px rgb(62 44 22 / 0.04);
+  --shadow-md: 0 1px 2px rgb(62 44 22 / 0.05), 0 8px 24px -8px rgb(62 44 22 / 0.12);
+  --shadow-lg: 0 2px 4px rgb(62 44 22 / 0.05), 0 24px 64px -16px rgb(62 44 22 / 0.24);
+}
+[data-theme="mist"] {
+  --canvas: #edf1f5;
+  --surface: #ffffff;
+  --sunken: #e3e9ef;
+  --raised: #ffffff;
+  --line: #d9e0e8;
+  --line-strong: #c5cfda;
+  --ink: #15202b;
+  --muted: #596777;
+  --faint: #919eac;
+  --primary: #1b2939;
+  --on-primary: #ffffff;
+  --ring: rgb(47 116 217 / 0.35);
+  --cal: #2f74d9;
+  --cal-soft: #e0eafa;
+  --fin: #0f9488;
+  --fin-soft: #d9f0ed;
+  --note: #b07518;
+  --note-soft: #f5ebd6;
+  --pos: #0f9488;
+  --neg: #d8424e;
+  --shadow-sm: 0 1px 2px rgb(21 32 43 / 0.05), 0 1px 1px rgb(21 32 43 / 0.04);
+  --shadow-md: 0 1px 2px rgb(21 32 43 / 0.05), 0 8px 24px -8px rgb(21 32 43 / 0.12);
+  --shadow-lg: 0 2px 4px rgb(21 32 43 / 0.05), 0 24px 64px -16px rgb(21 32 43 / 0.24);
+}
+[data-theme="rose"] {
+  --canvas: #f8eeef;
+  --surface: #fffafa;
+  --sunken: #f0e1e3;
+  --raised: #fffcfc;
+  --line: #ebd8db;
+  --line-strong: #ddc3c8;
+  --ink: #2b1c20;
+  --muted: #7a5f65;
+  --faint: #ad9499;
+  --primary: #3c222a;
+  --on-primary: #fffafa;
+  --ring: rgb(201 80 111 / 0.35);
+  --cal: #c9506f;
+  --cal-soft: #f6dde4;
+  --fin: #2e8e7c;
+  --fin-soft: #dbeee8;
+  --note: #ac7128;
+  --note-soft: #f4e4cf;
+  --pos: #2e8e7c;
+  --neg: #d04848;
+  --shadow-sm: 0 1px 2px rgb(60 30 38 / 0.05), 0 1px 1px rgb(60 30 38 / 0.04);
+  --shadow-md: 0 1px 2px rgb(60 30 38 / 0.05), 0 8px 24px -8px rgb(60 30 38 / 0.12);
+  --shadow-lg: 0 2px 4px rgb(60 30 38 / 0.05), 0 24px 64px -16px rgb(60 30 38 / 0.24);
+}
+[data-theme="midnight"] {
+  --canvas: #0a0f1f;
+  --surface: #10172a;
+  --sunken: #0c1223;
+  --raised: #162036;
+  --line: #1e2943;
+  --line-strong: #2a3757;
+  --ink: #e7ecf6;
+  --muted: #919eba;
+  --faint: #5a6683;
+  --primary: #e7ecf6;
+  --on-primary: #0c1223;
+  --ring: rgb(122 162 255 / 0.4);
+  --cal: #7aa2ff;
+  --cal-soft: #192446;
+  --fin: #3cc3a5;
+  --fin-soft: #0f2f2b;
+  --note: #efb75e;
+  --note-soft: #2e2614;
+  --pos: #3cc3a5;
+  --neg: #ff7a86;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px -8px rgb(0 0 0 / 0.55);
+  --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.35), 0 24px 64px -16px rgb(0 0 0 / 0.75);
+}
+[data-theme="forest"] {
+  --canvas: #0b130f;
+  --surface: #111b16;
+  --sunken: #0d1612;
+  --raised: #17231d;
+  --line: #1f2f28;
+  --line-strong: #2b3f36;
+  --ink: #e5eee8;
+  --muted: #91a69a;
+  --faint: #5b6f63;
+  --primary: #e5eee8;
+  --on-primary: #0d1612;
+  --ring: rgb(111 207 151 / 0.35);
+  --cal: #6fcf97;
+  --cal-soft: #163225;
+  --fin: #4fd1b0;
+  --fin-soft: #0f2f29;
+  --note: #e1b75b;
+  --note-soft: #2c2515;
+  --pos: #4fd1b0;
+  --neg: #ff8080;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px -8px rgb(0 0 0 / 0.55);
+  --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.35), 0 24px 64px -16px rgb(0 0 0 / 0.75);
+}
+[data-theme="black"] {
+  --canvas: #000000;
+  --surface: #0b0b0d;
+  --sunken: #050506;
+  --raised: #141417;
+  --line: #1c1c20;
+  --line-strong: #2a2a2f;
+  --ink: #f2f2f2;
+  --muted: #9b9ba0;
+  --faint: #606065;
+  --primary: #f2f2f2;
+  --on-primary: #000000;
+  --ring: rgb(161 151 255 / 0.4);
+  --cal: #a197ff;
+  --cal-soft: #1c1932;
+  --fin: #3cc3a5;
+  --fin-soft: #0e2a25;
+  --note: #e8b04a;
+  --note-soft: #2a2212;
+  --pos: #3cc3a5;
+  --neg: #ff7a7e;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px -8px rgb(0 0 0 / 0.55);
+  --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.35), 0 24px 64px -16px rgb(0 0 0 / 0.75);
+}
+
 @theme inline {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Instrument Serif", ui-serif, Georgia, serif;

@@ -20,6 +20,8 @@ import { useAudiobookRunner } from "@/modules/library/audiobook";
 import { useFocusEngine } from "@/modules/focus/engine";
 import { useMeditationEngine } from "@/modules/focus/meditation/engine";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { LockGuard } from "@/components/LockScreen";
+import { useAutoLock } from "@/lib/lock";
 import { cloudEnabled, startAuth, useAuth } from "@/lib/cloud";
 import { startSync, stopSync } from "@/lib/sync";
 import { AuthScreen } from "@/pages/AuthScreen";
@@ -86,6 +88,7 @@ function Main() {
   useBackgroundMode();
   useFocusEngine();
   useMeditationEngine();
+  useAutoLock();
   usePodcastChecker();
   useAudiobookRunner();
   useReleaseChecker();
@@ -96,8 +99,16 @@ function Main() {
         <Suspense fallback={<div className="h-[60dvh]" />}>
         <Routes>
           <Route path="/" element={<TodayPage />} />
-          {MODULES.map(({ id, path, page: Page }) => (
-            <Route key={id} path={path} element={<Page />} />
+          {MODULES.map(({ id, path, name, page: Page }) => (
+            <Route
+              key={id}
+              path={path}
+              element={
+                <LockGuard id={id} name={name}>
+                  <Page />
+                </LockGuard>
+              }
+            />
           ))}
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
