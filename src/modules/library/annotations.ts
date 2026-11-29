@@ -45,7 +45,15 @@ export type Annotation = {
 };
 
 /** A passage selected in the reader, waiting for you to do something with it. */
-export type Selection = { text: string; page?: number; rects?: Rect[]; cfi?: string; where: string };
+export type Selection = {
+  text: string;
+  page?: number;
+  rects?: Rect[];
+  cfi?: string;
+  where: string;
+  /** The page or chapter's text around it, for asking the assistant (never stored) */
+  around?: string;
+};
 
 type AnnotationsState = {
   items: Annotation[];
@@ -100,6 +108,16 @@ export function writeToNotes(book: Pick<Book, "id" | "title" | "author">, a: Ann
   });
   useAnnotations.getState().update(a.id, { inNotes: true, noteId: id });
   return id;
+}
+
+/** About `chars` characters of `full` centred on where `passage` sits in it (or its beginning). */
+export function excerptAround(full: string, passage: string, chars: number) {
+  const text = full.replace(/\s+/g, " ").trim();
+  if (text.length <= chars) return text;
+  const at = passage ? text.indexOf(passage.slice(0, 80)) : -1;
+  const middle = at >= 0 ? at + Math.min(passage.length, chars) / 2 : 0;
+  const start = Math.max(0, Math.min(text.length - chars, Math.round(middle - chars / 2)));
+  return `${start > 0 ? "…" : ""}${text.slice(start, start + chars)}${start + chars < text.length ? "…" : ""}`;
 }
 
 /** Tidies a selection's text: one line, single spaces, hyphenation from line breaks undone. */

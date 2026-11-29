@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Copy, Highlighter, NotebookPen, Quote, StickyNote, Trash2, X } from "lucide-react";
+import { Check, Copy, Highlighter, NotebookPen, Quote, Sparkles, StickyNote, Trash2, X } from "lucide-react";
+import { useAssistant } from "@/lib/ai";
 import { Button, Modal, Textarea } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { copyText } from "@/modules/meetings/agent";
@@ -32,6 +33,7 @@ export function SelectionBar({
   theme,
   onDone,
   onNote,
+  onAsk,
   raised = false,
 }: {
   book: Book;
@@ -42,7 +44,10 @@ export function SelectionBar({
   /** The selection was used: clear it */
   onDone: () => void;
   onNote: (s: Selection) => void;
+  /** Ask the assistant about the passage */
+  onAsk: (s: Selection) => void;
 }) {
+  const assistant = useAssistant();
   const add = useAnnotations((s) => s.add);
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
@@ -99,10 +104,13 @@ export function SelectionBar({
               </div>
               <Divider color={theme.bg} />
               <BarButton onClick={() => mark(lastMark(), true)} title="Keep as a quote in Notes">
-                <Quote className="size-4" /> Quote
+                <Quote className="size-4" /> <span className="max-sm:hidden">Quote</span>
               </BarButton>
               <BarButton onClick={() => selection && onNote(selection)} title="Write a note about this passage">
-                <StickyNote className="size-4" /> Note
+                <StickyNote className="size-4" /> <span className="max-sm:hidden">Note</span>
+              </BarButton>
+              <BarButton onClick={() => selection && onAsk(selection)} title={`Ask ${assistant} about this passage`}>
+                <Sparkles className="size-4" /> Ask
               </BarButton>
               <BarButton
                 onClick={async () => {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
-import { ChevronLeft, ChevronRight, Headphones, Highlighter, Minus, Plus, StickyNote } from "lucide-react";
+import { ChevronLeft, ChevronRight, Headphones, Highlighter, Minus, Plus, Sparkles, StickyNote } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import type { Book as EpubBook, Rendition } from "epubjs";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,8 @@ import { useLibrary, type Book } from "./store";
 import { cleanPassage, MARKS, useAnnotations, type Annotation, type Rect, type Selection } from "./annotations";
 import { AnnotationsPanel, NoteDialog, SelectionBar } from "./Annotate";
 import { ListenBar } from "./Listen";
+import { AskPanel } from "./AskPanel";
+import { useAssistant } from "@/lib/ai";
 import { startReading, stopReading, useReadAloud, type ReadSource } from "./readAloud";
 import { sentencesIn, type Sentence } from "./sentences";
 import { detectLang, type Lang } from "./voices";
@@ -28,7 +30,7 @@ type Nav = {
   next: () => void;
   /** Shows where an annotation is */
   goTo?: (a: Annotation) => void;
-  /** The place you're at, for a note that isn't about a passage */
+  /** The place you're at, for a note that isn't about a passage (with the page's text, for asking about it) */
   here?: () => Selection;
   /** Drops the text selection */
   clear?: () => void;
@@ -56,10 +58,14 @@ export function Reader({ book, onClose }: { book: Book; onClose: () => void }) {
   const [noteFor, setNoteFor] = useState<Selection | null>(null);
   const [editing, setEditing] = useState<Annotation | null>(null);
   const [panel, setPanel] = useState(false);
+  // Asking the assistant about a passage (or the page).
+  const [askAbout, setAskAbout] = useState<Selection | null>(null);
+  const [asking, setAsking] = useState(false);
   const items = useAnnotations((s) => s.items);
   const marks = useMemo(() => items.filter((a) => a.bookId === book.id), [items, book.id]);
   const writing = !!noteFor || !!editing;
   const listening = useReadAloud((s) => s.status !== "idle");
+  const assistant = useAssistant();
   // Reading stops with the book.
   useEffect(() => () => stopReading(), []);
   const usedSelection = () => {
@@ -103,13 +109,13 @@ export function Reader({ book, onClose }: { book: Book; onClose: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       // Typing a note, or a dialog on top: the keys are theirs.
       if (writing || (e.target as HTMLElement)?.closest?.("input, textarea")) return;
-      if (e.key === "Escape") return panel ? setPanel(false) : onClose();
+      if (e.key === "Escape") return asking ? setAsking(false) : panel ? setPanel(false) : onClose();
       if (e.key === "ArrowRight" || e.key === "PageDown") nav.current.next();
       if (e.key === "ArrowLeft" || e.key === "PageUp") nav.current.prev();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, writing, panel]);
+  }, [onClose, writing, panel, asking]);
 
   useEffect(() => {
     localStorage.setItem(PAPER_KEY, paper);
@@ -166,7 +172,21 @@ export function Reader({ book, onClose }: { book: Book; onClose: () => void }) {
               <Headphones className="size-4" /> <span className="max-sm:hidden">Listen</span>
             </button>
             <button
-              onClick={() => setPanel((p) => !p)}
+              onClick={() => {
+                if (asking) return setAsking(false);
+                setAskAbout(nav.current.here?.() ?? null);
+                setPanel(false);
+                setAsking(true);
+              }}
+              aria-pressed={asking}
+              title={`Ask ${assistant} about this page (or select a passage first)`}
+              className="flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-[13px] font-medium opacity-75 transition-opacity hover:opacity-100"
+              style={{ background: asking ? `${theme.fg}1f` : `${theme.fg}0d` }}
+            >
+              <Sparkles className="size-4" /> <span className="max-sm:hidden">Ask</span>
+            </button>
+            <button
+              onClick={() => (setAsking(false), setPanel((p) => !p))}
               aria-pressed={panel}
               title="Highlights & notes in this book"
               className="flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-[13px] font-medium opacity-75 transition-opacity hover:opacity-100"
@@ -253,7 +273,14 @@ export function Reader({ book, onClose }: { book: Book; onClose: () => void }) {
             setNoteFor(s);
             usedSelection();
           }}
+          onAsk={(s) => {
+            setAskAbout(s);
+            setPanel(false);
+            setAsking(true);
+            usedSelection();
+          }}
         />
+        <AskPanel book={live} about={askAbout} open={asking} theme={theme} onClose={() => setAsking(false)} />
         <AnnotationsPanel
           book={live}
           open={panel}
@@ -409,7 +436,7 @@ function PdfView({
     prev: () => setPage((p) => Math.max(1, p - 1)),
     next: () => setPage((p) => Math.min(total || p, p + 1)),
     goTo: (a) => a.page && setPage(a.page),
-    here: () => ({ text: "", page: current, where: `p. ${current}` }),
+    here: () => ({ text: "", page: current, where: `p. ${current}`, around: textLayer.current ? layerText(textLayer.current) : "" }),
     clear: () => document.getSelection()?.removeAllRanges(),
     readAloud: () => {
       let page = current;
@@ -483,7 +510,7 @@ function PdfView({
           .filter((r) => r.width > 1 && r.height > 1 && r.height < box.height * 0.2)
           .map((r) => ({ x: (r.left - box.left) / box.width, y: (r.top - box.top) / box.height, w: r.width / box.width, h: r.height / box.height })),
       );
-      select.current({ text, page: current, rects, where: `p. ${current}` });
+      select.current({ text, page: current, rects, where: `p. ${current}`, around: layerText(layer) });
     };
     const onChange = () => {
       clearTimeout(t);
@@ -719,7 +746,7 @@ function EpubView({
         } catch {
           /* keep epub.js's own */
         }
-        select.current({ text, cfi, where: place.current.where });
+        select.current({ text, cfi, where: place.current.where, around: contents.window.document.body?.textContent ?? "" });
       });
       r.hooks.content.register((contents: { document: Document; window: Window }) => {
         contents.document.addEventListener("selectionchange", () => {
@@ -727,13 +754,28 @@ function EpubView({
         });
       });
       const contentsList = () => (r.getContents() as unknown as { window: Window }[]) ?? [];
+      // What's on screen now: the chapter's text from the page you're at (the assistant gets a part of it).
+      const shownText = () => {
+        try {
+          const c = (r.getContents() as unknown as { document: Document; range: (cfi: string) => Range }[])[0];
+          const all = c?.document.body?.textContent ?? "";
+          const start = place.current.cfi ? c.range(place.current.cfi) : null;
+          if (!start) return all;
+          const rest = c.document.createRange();
+          rest.setStart(start.startContainer, start.startOffset);
+          rest.setEndAfter(c.document.body.lastChild ?? c.document.body);
+          return rest.toString().slice(0, 4000);
+        } catch {
+          return "";
+        }
+      };
       const epub = book;
       type Contents = { document: Document; range: (cfi: string) => Range; cfiFromRange: (r: Range) => string };
       nav.current = {
         prev: () => r.prev(),
         next: () => r.next(),
         goTo: (a) => a.cfi && r.display(a.cfi),
-        here: () => ({ text: "", cfi: place.current.cfi, where: place.current.where }),
+        here: () => ({ text: "", cfi: place.current.cfi, where: place.current.where, around: shownText() }),
         clear: () => contentsList().forEach((c) => c.window.getSelection()?.removeAllRanges()),
         readAloud: () => {
           const metaLang = (epub.packaging?.metadata as { language?: string } | undefined)?.language;
@@ -845,6 +887,17 @@ function EpubView({
 }
 
 /** Joins the pieces of a selection that sit on the same line into one rectangle per line. */
+/** A PDF page's text as words, not run together: the text layer ends each line with a <br>, which has no text of its own. */
+function layerText(layer: HTMLElement) {
+  let out = "";
+  const walk = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.nodeType === Node.TEXT_NODE) out += n.textContent;
+    else if ((n as Element).tagName === "BR") out += "\n";
+  }
+  return out;
+}
+
 function mergeRects(rects: Rect[]): Rect[] {
   const out: Rect[] = [];
   const clamp = (v: number) => Math.min(1, Math.max(0, v));
