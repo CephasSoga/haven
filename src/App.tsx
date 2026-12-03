@@ -1,4 +1,4 @@
-import { Suspense, useEffect, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { Shell } from "@/components/Shell";
 import { ConfirmHost } from "@/components/confirm";
@@ -23,10 +23,31 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LockGuard } from "@/components/LockScreen";
 import { useAutoLock } from "@/lib/lock";
 import { cloudEnabled, startAuth, useAuth } from "@/lib/cloud";
+import { startPlan } from "@/lib/plan";
 import { startSync, stopSync } from "@/lib/sync";
 import { AuthScreen } from "@/pages/AuthScreen";
+import { HomeScreen } from "@/pages/HomeScreen";
+import { inApp } from "@/lib/platform";
+
+/** Whether this browser has been past the home screen (or signed in) before: if so, it goes straight to signing in. */
+const VISITED = "haven:visited";
+const visitedBefore = () => {
+  try {
+    return !!localStorage.getItem(VISITED) || !!localStorage.getItem("haven:auth");
+  } catch {
+    return false;
+  }
+};
+const markVisited = () => {
+  try {
+    localStorage.setItem(VISITED, "1");
+  } catch {
+    /* only a convenience */
+  }
+};
 
 startAuth();
+startPlan();
 
 function useThemeSync() {
   const theme = useSettings((s) => s.theme);
@@ -52,6 +73,15 @@ function Root() {
   useThemeSync();
   const status = useAuth((s) => s.status);
   const account = useAuth((s) => s.account);
+  // On the web, someone new starts at the home screen; the apps (already installed) go straight in.
+  const [entry, setEntry] = useState<"home" | "signin" | "signup" | "in">(() => (!inApp && !visitedBefore() ? "home" : "signin"));
+  const start = (mode: "signin" | "signup") => {
+    markVisited();
+    setEntry(cloudEnabled ? mode : "in");
+  };
+  useEffect(() => {
+    if (status === "signed-in") markVisited();
+  }, [status]);
 
   // Signed in: keep this device and the account in step.
   useEffect(() => {
@@ -63,10 +93,11 @@ function Root() {
   }, [status, account?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (cloudEnabled && status === "loading") return <Splash />;
+  if (entry === "home" && (!cloudEnabled || status === "signed-out")) return <HomeScreen onStart={start} />;
   if (cloudEnabled && status === "signed-out")
     return (
       <>
-        <AuthScreen />
+        <AuthScreen key={entry} start={entry === "signup" ? "signup" : "signin"} onHome={inApp ? undefined : () => setEntry("home")} />
         <ConfirmHost />
         <Notices />
       </>
@@ -77,7 +108,7 @@ function Root() {
 function Splash() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-canvas">
-      <img src="/favicon.svg" alt="" className="size-14 animate-pulse rounded-2xl shadow-card" />
+      <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-14 animate-pulse rounded-2xl shadow-card" />
     </div>
   );
 }

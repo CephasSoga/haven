@@ -23,7 +23,9 @@ import { useAnnotations } from "@/modules/library/annotations";
 import { usePodcasts } from "@/modules/podcasts/store";
 import { useShelf } from "@/modules/audiobooks/store";
 import { useLearning } from "@/modules/learning/store";
-import { AI_PROVIDERS, explain, testConnection, useAi, type AiProvider } from "@/lib/ai";
+import { AI_PROVIDERS, explain, OWN_KEY_PROVIDERS, testConnection, useAi, type OwnKeyProvider } from "@/lib/ai";
+import { openBilling, refreshPlan, resetDay, usePlan } from "@/lib/plan";
+import { useSearchParams } from "react-router";
 import { AuthProblem, changePassword, cloudEnabled, endSession, useAuth } from "@/lib/cloud";
 import { signOutAndClear, syncNow, useSync } from "@/lib/sync";
 import { formatDistanceToNowStrict } from "date-fns";
@@ -286,96 +288,211 @@ export function SettingsPage() {
 
 function AiSection() {
   const { provider, keys, models, set, setKey, setModel } = useAi();
+  const own = provider !== "haven";
+  // The service you last used with your own key, to come back to when the switch is turned on again.
+  const [lastOwn, setLastOwn] = useState<OwnKeyProvider>(own ? provider : "anthropic");
   const [shown, setShown] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [testing, setTesting] = useState(false);
-  const info = AI_PROVIDERS[provider];
-  const key = keys[provider];
+  const current: OwnKeyProvider = own ? provider : lastOwn;
+  const info = AI_PROVIDERS[current];
+  const key = keys[current];
+  const [params] = useSearchParams();
+  const anchor = useRef<HTMLDivElement>(null);
+  // "See Haven Plus" (when the allowance runs out) lands here.
+  useEffect(() => {
+    if (params.has("plan")) anchor.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [params]);
   return (
-    <Section title="AI">
-      <div className="flex gap-3 border-b border-line px-6 py-5 text-[13px] leading-relaxed text-muted">
-        <Sparkles className="mt-0.5 size-4 shrink-0 text-cal" />
-        <p>
-          AI writes your meeting notes, corrects transcripts, sorts imported bank lines and can add an overview to the Morning feed. Choose the service and add your own API
-          key: it stays in this browser, requests go straight to the service, and usage is billed to your account there — a meeting summary is typically a few cents.
-        </p>
-      </div>
-      <Row title="Service" hint={`Using ${info.assistant}, from ${info.label}`}>
-        <Segmented<AiProvider>
-          layoutId="ai-provider"
-          value={provider}
-          onChange={(p) => {
-            set({ provider: p });
-            setStatus(null);
-          }}
-          options={(Object.keys(AI_PROVIDERS) as AiProvider[]).map((p) => ({ value: p, label: AI_PROVIDERS[p].label }))}
-        />
-      </Row>
-      <Row title={`${info.label} API key`} hint={key ? `Saved on this device${provider === "anthropic" ? "" : " · also used for meeting transcription"}` : "Not set"}>
-        <div className="flex gap-2">
-          <div className="relative sm:w-72">
-            <Input
-              type={shown ? "text" : "password"}
-              value={key}
-              onChange={(e) => {
-                setKey(provider, e.target.value);
-                setStatus(null);
-              }}
-              placeholder={info.keyHint}
-              autoComplete="off"
-              spellCheck={false}
-              className="pr-10 font-mono text-[13px]"
-            />
-            <button onClick={() => setShown(!shown)} aria-label={shown ? "Hide key" : "Show key"} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-faint hover:text-ink">
-              {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </button>
-          </div>
-          <Button
-            disabled={!key.trim() || testing}
-            onClick={async () => {
-              setTesting(true);
-              try {
-                await testConnection();
-                setStatus({ ok: true, text: "Connected" });
-              } catch (e) {
-                setStatus({ ok: false, text: explain(e) });
-              } finally {
-                setTesting(false);
-              }
-            }}
-          >
-            {testing ? "Testing…" : "Test"}
-          </Button>
+    <div ref={anchor} className="scroll-mt-6">
+      <Section title="AI and Haven Plus">
+        <div className="flex gap-3 border-b border-line px-6 py-5 text-[13px] leading-relaxed text-muted">
+          <Sparkles className="mt-0.5 size-4 shrink-0 text-cal" />
+          <p>
+            Haven AI answers your questions in the assistant, writes meeting notes, explains what you read, sorts imported bank lines, writes the Morning brief, and
+            more. Everything that works on this device is free; AI runs on Haven's server, so it comes with a monthly allowance — small on the free plan, large with
+            Haven Plus.
+          </p>
         </div>
-        {status ? (
-          <div className={`mt-2 flex items-center gap-1.5 text-[13px] ${status.ok ? "text-pos" : "text-neg"}`}>
-            {status.ok && <Check className="size-3.5" />} {status.text}
-          </div>
-        ) : (
-          !key && (
-            <a href={info.keyUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[13px] font-medium text-cal hover:underline">
-              Get a key
-            </a>
-          )
+        <PlanRows />
+        <Row title="Use your own API key" hint="Advanced: your own Anthropic, OpenAI or Groq account instead of Haven AI. No monthly allowance; the service bills you directly.">
+          <Switch
+            checked={own}
+            onChange={(on) => {
+              set({ provider: on ? lastOwn : "haven" });
+              setStatus(null);
+            }}
+            label={own ? "On" : "Off"}
+          />
+        </Row>
+        {own && (
+          <>
+            <Row title="Service" hint={`Using ${info.assistant}, from ${info.label}`}>
+              <Segmented<OwnKeyProvider>
+                layoutId="ai-provider"
+                value={current}
+                onChange={(p) => {
+                  set({ provider: p });
+                  setLastOwn(p);
+                  setStatus(null);
+                }}
+                options={OWN_KEY_PROVIDERS.map((p) => ({ value: p, label: AI_PROVIDERS[p].label }))}
+              />
+            </Row>
+            <Row title={`${info.label} API key`} hint={key ? `Saved on this device${current === "anthropic" ? "" : " · also used for meeting transcription"}` : "Not set"}>
+              <div className="flex gap-2">
+                <div className="relative sm:w-72">
+                  <Input
+                    type={shown ? "text" : "password"}
+                    value={key}
+                    onChange={(e) => {
+                      setKey(current, e.target.value);
+                      setStatus(null);
+                    }}
+                    placeholder={info.keyHint}
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="pr-10 font-mono text-[13px]"
+                  />
+                  <button onClick={() => setShown(!shown)} aria-label={shown ? "Hide key" : "Show key"} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-faint hover:text-ink">
+                    {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
+                <Button
+                  disabled={!key.trim() || testing}
+                  onClick={async () => {
+                    setTesting(true);
+                    try {
+                      await testConnection();
+                      setStatus({ ok: true, text: "Connected" });
+                    } catch (e) {
+                      setStatus({ ok: false, text: explain(e) });
+                    } finally {
+                      setTesting(false);
+                    }
+                  }}
+                >
+                  {testing ? "Testing…" : "Test"}
+                </Button>
+              </div>
+              {status ? (
+                <div className={`mt-2 flex items-center gap-1.5 text-[13px] ${status.ok ? "text-pos" : "text-neg"}`}>
+                  {status.ok && <Check className="size-3.5" />} {status.text}
+                </div>
+              ) : (
+                !key && (
+                  <a href={info.keyUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[13px] font-medium text-cal hover:underline">
+                    Get a key
+                  </a>
+                )
+              )}
+            </Row>
+            <Row title="Model" hint={info.models.find((m) => m.id === models[current])?.hint ?? "The first is the most capable"}>
+              <Select
+                value={models[current]}
+                onChange={(e) => {
+                  setModel(current, e.target.value);
+                  setStatus(null);
+                }}
+                className="sm:w-80"
+              >
+                {info.models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label} — {m.hint}
+                  </option>
+                ))}
+              </Select>
+            </Row>
+          </>
+        )}
+      </Section>
+    </div>
+  );
+}
+
+/** Your plan, this month's usage, and the way to Haven Plus (or to manage it). */
+function PlanRows() {
+  const signedIn = useAuth((s) => s.status === "signed-in");
+  const { info, loading, error } = usePlan();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (!cloudEnabled) return <Row title="Haven AI" hint="Needs a Haven account, which this copy of Haven isn't set up for. You can use your own API key below." children={null} />;
+  if (!signedIn) return <Row title="Haven AI" hint="Sign in to your Haven account (above) to use it: a small monthly allowance is included for free." children={null} />;
+  if (!info)
+    return (
+      <Row title="Haven AI" hint={error ?? "Loading your plan…"}>
+        {!loading && (
+          <Button size="sm" onClick={() => void refreshPlan()}>
+            <RefreshCw className="size-4" /> Try again
+          </Button>
         )}
       </Row>
-      <Row title="Model" hint={info.models.find((m) => m.id === models[provider])?.hint ?? "The first is the most capable"}>
-        <Select
-          value={models[provider]}
-          onChange={(e) => {
-            setModel(provider, e.target.value);
-            setStatus(null);
-          }}
-          className="sm:w-80"
-        >
-          {info.models.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label} — {m.hint}
-            </option>
-          ))}
-        </Select>
+    );
+  const plus = info.plan === "plus";
+  const { free, plus: big } = info.limits;
+  const go = async (action: "checkout" | "portal") => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await openBilling(action);
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Row
+        title={plus ? "Haven Plus" : "Free plan"}
+        hint={
+          plus
+            ? info.renewsAt
+              ? `${info.status === "canceled" ? "Ends" : "Renews"} on ${new Date(info.renewsAt).toLocaleDateString()}${info.status === "past_due" ? " · the last payment didn't go through" : ""}`
+              : "Active"
+            : `Haven Plus: about ${Math.round(big.aiUsd / free.aiUsd)}× more AI each month and ${Math.round(big.audioMinutes / 60)} hours of meeting transcription.`
+        }
+      >
+        {plus ? (
+          info.source === "stripe" && (
+            <Button disabled={busy} onClick={() => void go("portal")}>
+              Manage subscription
+            </Button>
+          )
+        ) : info.billing.stripe ? (
+          <Button variant="primary" disabled={busy} onClick={() => void go("checkout")}>
+            <Sparkles className="size-4" /> Get Haven Plus{info.billing.price ? ` · ${info.billing.price}` : ""}
+          </Button>
+        ) : (
+          <span className="text-[13px] text-muted">Haven Plus is coming soon</span>
+        )}
       </Row>
-    </Section>
+      <div className="flex flex-col gap-3 border-b border-line px-6 py-5">
+        <Meter label="AI this month" value={info.ai} />
+        <Meter label="Meeting transcription" value={info.audio} note={`${plus ? big.audioMinutes : free.audioMinutes} minutes a month`} />
+        <p className="text-[12px] text-faint">
+          Starts again on {resetDay(info.resetsAt)}. When it's used up, everything else keeps working, and meetings are transcribed on this device.
+        </p>
+        {problem && <p className="text-[13px] text-neg">{problem}</p>}
+      </div>
+    </>
+  );
+}
+
+function Meter({ label, value, note }: { label: string; value: number; note?: string }) {
+  const pct = Math.min(100, Math.round(value * 100));
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between text-[13px]">
+        <span className="font-medium">{label}</span>
+        <span className="tabular text-muted">
+          {pct}% used{note ? ` · ${note}` : ""}
+        </span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className={cn("h-full rounded-full transition-all", pct >= 90 ? "bg-neg" : pct >= 70 ? "bg-amber-500" : "bg-cal")} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
   );
 }
 
@@ -387,18 +504,20 @@ function TranscriptionSection() {
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [testing, setTesting] = useState(false);
   const info = STT_PROVIDERS.find((p) => p.id === provider)!;
-  const key = provider === "device" ? "" : (keys[provider] ?? "");
+  const ownKey = provider === "openai" || provider === "groq";
+  const key = ownKey ? (keys[provider] ?? "") : "";
+  const signedIn = useAuth((s) => s.status === "signed-in");
   return (
     <Section title="Meeting transcription">
       <div className="flex gap-3 border-b border-line px-6 py-5 text-[13px] leading-relaxed text-muted">
         <Mic className="mt-0.5 size-4 shrink-0 text-cal" />
         <p>
-          Meetings are transcribed by a speech service, separate from the AI above. With an OpenAI key, each sentence's audio is sent to OpenAI as you record and
-          comes back accurately transcribed; without one, Haven transcribes on this device — private and free, but rough until you use “Improve transcript”. Keys stay in
-          this browser and are billed to your own account.
+          Meetings are transcribed by a speech service, separate from the AI above. With Haven's, each sentence's audio goes to Haven's server as you record and comes
+          back accurately transcribed, within your plan's monthly minutes; you can use your own OpenAI or Groq key instead. On this device, it's private and free, but
+          rough until you use “Improve transcript”.
         </p>
       </div>
-      <Row title="Service" hint={info.hint}>
+      <Row title="Service" hint={provider === "haven" && !signedIn ? "Sign in to use it — until then, meetings are transcribed on this device." : info.hint}>
         <Select
           value={provider}
           onChange={(e) => {
@@ -414,7 +533,7 @@ function TranscriptionSection() {
           ))}
         </Select>
       </Row>
-      {provider !== "device" && (
+      {ownKey && (
         <Row
           title="API key"
           hint={key ? "Saved on this device · the same key as in AI" : `Not set — until it is, meetings are transcribed on this device`}

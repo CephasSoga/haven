@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { aiReady } from "@/lib/ai";
 import { showNotice } from "@/lib/notices";
 import { correctTranscript } from "./agent";
-import { PHANTOMS, prepareModel, transcribeLocal, unloadModel, whisperLanguage } from "./capture";
+import { improveModel, PHANTOMS, prepareModel, transcribeLocal, unloadModel, whisperLanguage } from "./capture";
 import { deleteClips, fromPcm, meetingClips, type Clip } from "./clips";
 import { useMeetings, type Segment } from "./store";
 
@@ -76,12 +76,13 @@ export async function improveTranscript(meetingId: string) {
     const clips = await meetingClips(meetingId);
     if (clips.length) {
       set({ step: "download" });
-      await prepareModel((s) => s.phase === "loading" && set({ progress: s.progress }), "small");
+      const model = improveModel();
+      await prepareModel((s) => s.phase === "loading" && set({ progress: s.progress }), model);
       const ws = windows(clips);
       const language = whisperLanguage(useMeetings.getState().meetings.find((m) => m.id === meetingId)?.language ?? "en");
       set({ step: "transcribe", total: ws.length, done: 0 });
       for (const w of ws) {
-        const { text, chunks } = await transcribeLocal(join(w), language, { model: "small", timestamps: true });
+        const { text, chunks } = await transcribeLocal(join(w), language, { model, timestamps: true });
         const speaker = w.clips[0].speaker;
         const pieces = chunks?.length ? chunks : [{ text, timestamp: [0, null] as [number, number | null] }];
         const lines = pieces
@@ -93,7 +94,7 @@ export async function improveTranscript(meetingId: string) {
         await deleteClips([...ids]);
         set((s) => ({ done: s.done + 1 }));
       }
-      unloadModel("small");
+      unloadModel(model);
     }
     if (aiReady()) {
       set({ step: "correct", detail: "" });

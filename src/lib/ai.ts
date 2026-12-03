@@ -3,19 +3,33 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { inApp, because } from "@/lib/platform";
 import { dismissNotice, showNotice } from "@/lib/notices";
+import { callFunction, noteUsage, resetDay, SignedOut } from "@/lib/plan";
+import { useAuth } from "@/lib/cloud";
 
 /**
- * Haven's connection to an AI model: Claude (Anthropic), GPT (OpenAI) or GPT-OSS on Groq, with
- * your own API key. Keys stay in this browser and requests go straight to the service — there is
- * no Haven server in between. The OpenAI and Groq keys are the same ones meeting transcription uses.
+ * Haven's connection to an AI model. By default that's Haven AI: requests go to Haven's server, which answers with
+ * Haven's own keys within your plan's monthly allowance. As an advanced option you can use your own API key for
+ * Claude (Anthropic), GPT (OpenAI) or GPT-OSS on Groq instead: keys stay on this device, requests go straight to
+ * the service and are billed to your account there, with no allowance. The OpenAI and Groq keys are the same ones
+ * meeting transcription uses.
  */
 
-export type AiProvider = "anthropic" | "openai" | "groq";
+export type AiProvider = "haven" | "anthropic" | "openai" | "groq";
+/** The services you can use with your own key. */
+export type OwnKeyProvider = Exclude<AiProvider, "haven">;
+export const OWN_KEY_PROVIDERS: OwnKeyProvider[] = ["anthropic", "openai", "groq"];
 
 export const AI_PROVIDERS: Record<
   AiProvider,
   { label: string; assistant: string; keyHint: string; keyUrl: string; models: { id: string; label: string; hint: string }[] }
 > = {
+  haven: {
+    label: "Haven AI",
+    assistant: "Haven AI",
+    keyHint: "",
+    keyUrl: "",
+    models: [{ id: "auto", label: "Haven's choice", hint: "Picked for each job on Haven's server" }],
+  },
   anthropic: {
     label: "Anthropic",
     assistant: "Claude",
@@ -73,8 +87,8 @@ function transcriptionKeys(): Partial<Record<AiProvider, string>> {
 export const useAi = create<AiState>()(
   persist(
     (set) => ({
-      provider: "anthropic",
-      keys: { anthropic: "", openai: "", groq: "" },
+      provider: "haven",
+      keys: { haven: "", anthropic: "", openai: "", groq: "" },
       models: defaultModels(),
       set: (patch) => set(patch),
       setKey: (provider, key) => set((s) => ({ keys: { ...s.keys, [provider]: key } })),
@@ -82,7 +96,7 @@ export const useAi = create<AiState>()(
     }),
     {
       name: "haven:ai",
-      version: 2,
+      version: 3,
       migrate: (persisted, version) => {
         // Version 1 knew only Anthropic: { apiKey, model }.
         if (version < 2) {
@@ -90,23 +104,38 @@ export const useAi = create<AiState>()(
           const stt = transcriptionKeys();
           return {
             provider: "anthropic",
-            keys: { anthropic: old.apiKey ?? "", openai: stt.openai ?? "", groq: stt.groq ?? "" },
+            keys: { haven: "", anthropic: old.apiKey ?? "", openai: stt.openai ?? "", groq: stt.groq ?? "" },
             models: { ...defaultModels(), ...(old.model ? { anthropic: old.model } : {}) },
           } as unknown as AiState;
         }
-        return persisted as AiState;
+        // Version 3 brought Haven AI: it's the default, unless you'd already set up your own key.
+        const s = persisted as AiState;
+        if (version < 3) {
+          const keys = { ...s.keys, haven: "" };
+          return { ...s, keys, models: { ...defaultModels(), ...s.models }, provider: keys[s.provider]?.trim() ? s.provider : "haven" } as AiState;
+        }
+        return s;
       },
     },
   ),
 );
 
-/** Whether the chosen service has a key, i.e. AI features can run. */
+/** Whether AI features can run: signed in for Haven AI, or a key for your own service. */
 export function aiReady() {
   const { provider, keys } = useAi.getState();
-  return !!keys[provider].trim();
+  return provider === "haven" ? useAuth.getState().status === "signed-in" : !!keys[provider].trim();
 }
 
-export const useAiReady = () => useAi((s) => !!s.keys[s.provider].trim());
+export const useAiReady = () => {
+  const signedIn = useAuth((s) => s.status === "signed-in");
+  return useAi((s) => (s.provider === "haven" ? signedIn : !!s.keys[s.provider].trim()));
+};
+
+/** What's missing before AI can run, in a few words: "sign in" for Haven AI, or your own key. */
+export function useAiSetup() {
+  const provider = useAi((s) => s.provider);
+  return provider === "haven" ? { short: "Needs you to sign in", action: "sign in in Settings" } : { short: "Needs your API key", action: "add it in Settings" };
+}
 
 /** "Claude", "GPT"… — for sentences like "Claude is reading the meeting". */
 export const useAssistant = () => useAi((s) => AI_PROVIDERS[s.provider].assistant);
@@ -133,6 +162,17 @@ export class AiTooBig extends AiError {
     public limit: number,
   ) {
     super(message);
+  }
+}
+
+/** This month's Haven AI allowance is used up. */
+export class AiNeedsPlus extends AiError {
+  constructor(
+    public onPlus: boolean,
+    public resetsAt?: string,
+  ) {
+    const again = resetsAt ? ` It starts again on ${resetDay(resetsAt)}.` : "";
+    super(onPlus ? `You've used this month's Haven AI allowance.${again}` : `You've used this month's free Haven AI allowance. Haven Plus gives you far more.${again}`);
   }
 }
 
@@ -165,7 +205,7 @@ class ServiceError extends AiError {
  * and unreadable answers are worth another go.
  */
 export function worthRetrying(error: unknown) {
-  if (error instanceof AiStopped || error instanceof AiTooLong || error instanceof AiTooBig) return false;
+  if (error instanceof AiStopped || error instanceof AiTooLong || error instanceof AiTooBig || error instanceof AiNeedsPlus) return false;
   if (error instanceof ServiceError) return error.status === 429 || error.status >= 500;
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError || error instanceof Anthropic.NotFoundError || error instanceof Anthropic.BadRequestError) return false;
   if (error instanceof AiError && /API key|declined/i.test(error.message)) return false;
@@ -283,7 +323,7 @@ export type JsonRequest = {
 export async function askJson<T>(original: JsonRequest): Promise<T> {
   const { provider, keys, models } = useAi.getState();
   const key = keys[provider].trim();
-  if (!key) throw new AiError(`Add your ${AI_PROVIDERS[provider].label} API key in Settings to use AI features.`);
+  if (provider !== "haven" && !key) throw new AiError(`Add your ${AI_PROVIDERS[provider].label} API key in Settings to use AI features.`);
   // Never wait forever: a stalled connection used to leave things "thinking" indefinitely.
   const limit = original.timeoutMs ?? 180_000;
   const controller = new AbortController();
@@ -302,7 +342,14 @@ export async function askJson<T>(original: JsonRequest): Promise<T> {
   let text: string;
   try {
     if (provider !== "groq") startClock();
-    text = provider === "anthropic" ? await viaAnthropic(req, key, models.anthropic) : provider === "openai" ? await viaOpenAi(req, key, models.openai) : await viaGroq(req, key, models.groq);
+    text =
+      provider === "haven"
+        ? await viaHaven(req)
+        : provider === "anthropic"
+          ? await viaAnthropic(req, key, models.anthropic)
+          : provider === "openai"
+            ? await viaOpenAi(req, key, models.openai)
+            : await viaGroq(req, key, models.groq);
   } catch (e) {
     if (controller.signal.aborted) {
       if (timedOut)
@@ -468,6 +515,43 @@ async function viaGroq(req: JsonRequest, key: string, model: string) {
   if (choice?.message?.refusal) throw new AiError("The model declined to do this.");
   if (choice?.finish_reason === "length") throw new AiTooLong();
   return choice?.message?.content ?? "";
+}
+
+/** Through Haven's server, with Haven's keys, counted against your plan's monthly allowance. */
+async function viaHaven(req: JsonRequest) {
+  let res: Response;
+  try {
+    res = await callFunction("ai", {
+      json: { name: req.name, system: req.system, user: req.user, schema: req.schema, effort: req.effort, maxTokens: req.maxTokens },
+      signal: req.signal,
+    });
+  } catch (e) {
+    if (e instanceof SignedOut) throw new AiError(e.message);
+    if (req.signal?.aborted) throw e;
+    throw new AiError(`Couldn't reach Haven AI${because(e)}. Check your internet connection.`);
+  }
+  const out = (await res.json().catch(() => ({}))) as { text?: string; error?: string; message?: string; plan?: string; resetsAt?: string; usage?: Parameters<typeof noteUsage>[0] };
+  if (res.ok) {
+    noteUsage(out.usage);
+    return out.text ?? "";
+  }
+  if (out.error === "allowance") {
+    const e = new AiNeedsPlus(out.plan === "plus", out.resetsAt);
+    showNotice({
+      id: "ai-allowance",
+      tone: "info",
+      sticky: true,
+      title: "Monthly AI allowance used",
+      body: e.message,
+      ...(out.plan === "plus" ? {} : { action: { label: "See Haven Plus", run: () => (location.hash = "#/settings?plan") } }),
+    });
+    throw e;
+  }
+  if (out.error === "signed_out") throw new AiError("Sign in again to use Haven AI.");
+  if (out.error === "too_long") throw new AiTooLong();
+  if (out.error === "too_big") throw new AiError("That's more than Haven AI can read in one go. Try a shorter request.");
+  if (out.error === "declined") throw new AiError("Haven AI declined to do this.");
+  throw new ServiceError(res.status === 404 ? "Haven AI isn't available yet." : `Haven AI had a problem (${res.status}). Try again in a moment.`, res.status, out.message);
 }
 
 /** A tiny request to confirm the key and model work. */

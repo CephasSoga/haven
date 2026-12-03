@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { ask } from "@/components/confirm";
 import { Button, Card, EmptyState, IconButton, PageHeader } from "@/components/ui";
-import { useAiReady, useAssistant as useAssistantName } from "@/lib/ai";
+import { useAiReady, useAiSetup, useAssistant as useAssistantName } from "@/lib/ai";
 import { cn } from "@/lib/utils";
 import { apply, applyContext, describe, problemWith, type Action, type Description } from "./actions";
 import { send, stop, useProgress } from "./ask";
@@ -52,6 +52,7 @@ const undos = new Map<string, (() => void)[]>();
 export function AssistantPage() {
   const chats = useAssistant((s) => s.chats);
   const ready = useAiReady();
+  const setup = useAiSetup();
   const [params, setParams] = useSearchParams();
   const current = chats.find((c) => c.id === params.get("c")) ?? null;
   const open = (id: string | null) => setParams(id ? { c: id } : {}, { replace: true });
@@ -81,8 +82,12 @@ export function AssistantPage() {
         <Card>
           <EmptyState
             icon={<MessagesSquare className="size-5" />}
-            title="Add an AI key to start"
-            body="The assistant uses the AI service chosen in Settings — Anthropic, OpenAI or Groq — with your own key."
+            title={setup.short === "Needs you to sign in" ? "Sign in to start" : "Add your API key to start"}
+            body={
+              setup.short === "Needs you to sign in"
+                ? "The assistant uses Haven AI, included with your Haven account: a small monthly allowance for free, a large one with Haven Plus."
+                : "You chose to use your own AI service in Settings — add its API key there."
+            }
             action={
               <Link to="/settings" className="inline-flex h-10 items-center rounded-xl bg-primary px-4 text-sm font-medium text-on-primary">
                 Open Settings

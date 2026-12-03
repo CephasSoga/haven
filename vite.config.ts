@@ -5,6 +5,8 @@ import { fileURLToPath, URL } from "node:url";
 import { feedProxy } from "./server/feedProxy";
 
 export default defineConfig({
+  // Where the web app is served from: "/" normally; "/haven/" on GitHub Pages (set by its workflow).
+  base: process.env.HAVEN_BASE || "/",
   plugins: [react(), tailwindcss(), feedProxy()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },

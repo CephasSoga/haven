@@ -1,4 +1,5 @@
 import { inApp } from "@/lib/platform";
+import { viaFetcher } from "@/lib/feedFetch";
 
 /**
  * Free news sources, read through Haven's local feed fetcher (/api/feed):
@@ -76,7 +77,7 @@ export async function fetchFeed(url: string): Promise<Candidate[]> {
     if (!res.ok) throw new Error(`The source answered ${res.status}.`);
     return parseFeed(await res.text());
   }
-  const res = await fetch(`/api/feed?url=${encodeURIComponent(url)}`, { headers: { "X-Haven": "1" } });
+  const res = await viaFetcher(url);
   if (res.status === 404) throw new Error("NO_PROXY");
   if (!res.ok) throw new Error(await res.text());
   return parseFeed(await res.text());

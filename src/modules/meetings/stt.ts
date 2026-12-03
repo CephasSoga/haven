@@ -2,16 +2,19 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { because, inApp } from "@/lib/platform";
 import { useAi } from "@/lib/ai";
+import { useAuth } from "@/lib/cloud";
+import { callFunction, noteUsage, resetDay } from "@/lib/plan";
 
 /**
- * Optional cloud transcription. Claude can't take audio, so this is a separate service with its own
- * API key; by default everything is transcribed on this device instead. Like the Anthropic key, the
- * key is stored in this browser only (it isn't synced) and audio goes straight to the service.
+ * Cloud transcription for meetings. By default it's Haven's: each utterance goes to Haven's server, within your
+ * plan's monthly minutes. You can use your own OpenAI or Groq key instead (stored on this device, audio straight to
+ * the service), or keep everything on this device. When the cloud can't be used, lines are transcribed here.
  */
 
-export type SttProvider = "device" | "groq" | "openai";
+export type SttProvider = "haven" | "device" | "groq" | "openai";
 
 export const STT_PROVIDERS: { id: SttProvider; label: string; hint: string; keyUrl?: string }[] = [
+  { id: "haven", label: "Haven (with your account)", hint: "Accurate, and included in your plan's monthly minutes. Needs you to be signed in." },
   {
     id: "openai",
     label: "OpenAI (GPT Transcribe)",
@@ -32,29 +35,65 @@ type SttState = {
 export const useStt = create<SttState>()(
   persist(
     (set) => ({
-      // Used as soon as it has a key; until then everything is transcribed on this device.
-      provider: "openai",
+      // Haven's while you're signed in; otherwise everything is transcribed on this device.
+      provider: "haven",
       keys: {},
       set: (patch) => set(patch),
     }),
-    { name: "haven:stt", version: 1 },
+    {
+      name: "haven:stt",
+      version: 2,
+      // Version 2 brought Haven's transcription: it replaces a service that had no key (which meant "on this device").
+      migrate: (persisted, version) => {
+        const s = persisted as SttState;
+        if (version < 2 && s.provider !== "device" && s.provider !== "haven") {
+          const keys = (JSON.parse(localStorage.getItem("haven:ai") ?? "{}").state?.keys ?? {}) as Record<string, string>;
+          if (!keys[s.provider]?.trim()) return { ...s, provider: "haven" } as SttState;
+        }
+        return s;
+      },
+    },
   ),
 );
 
-/** The cloud service to use, when one is chosen and has a key. */
-export function cloudStt() {
+/** The cloud service to use: Haven's while signed in, or your own when it has a key. */
+export function cloudStt(): { provider: Exclude<SttProvider, "device">; key: string } | null {
   const { provider } = useStt.getState();
   if (provider === "device") return null;
+  if (provider === "haven") return useAuth.getState().status === "signed-in" ? { provider, key: "" } : null;
   // The same OpenAI or Groq key as in Settings → AI.
   const key = useAi.getState().keys[provider]?.trim();
   return key ? { provider, key } : null;
 }
 
-/** The cloud service transcribing meetings right now (it has a key), for showing on the page. */
+/** The cloud service transcribing meetings right now, for showing on the page. */
 export function useCloudStt() {
   const provider = useStt((s) => s.provider);
-  const hasKey = useAi((s) => provider !== "device" && !!s.keys[provider]?.trim());
-  return hasKey && provider !== "device" ? provider : null;
+  const signedIn = useAuth((s) => s.status === "signed-in");
+  const hasKey = useAi((s) => provider !== "device" && provider !== "haven" && !!s.keys[provider]?.trim());
+  return (provider === "haven" && signedIn) || hasKey ? (provider as Exclude<SttProvider, "device">) : null;
+}
+
+/** Through Haven's server, counted against your plan's monthly minutes. */
+async function viaHaven(audio: Float32Array, language: string, prompt: string) {
+  const form = new FormData();
+  form.append("file", toWav(audio), "speech.wav");
+  form.append("language", language);
+  if (prompt) form.append("prompt", prompt);
+  let res: Response;
+  try {
+    res = await callFunction("transcribe", { body: form });
+  } catch (e) {
+    throw new SttError(`Couldn't reach Haven${because(e)} — some lines will be transcribed on this device.`);
+  }
+  const out = (await res.json().catch(() => ({}))) as { text?: string; error?: string; resetsAt?: string; usage?: Parameters<typeof noteUsage>[0] };
+  if (res.status === 402)
+    throw new SttError(`This month's transcription minutes are used${out.resetsAt ? ` (they start again on ${resetDay(out.resetsAt)})` : ""} — transcribing on this device.`);
+  if (res.status === 401) throw new SttError("Sign in again to use Haven's transcription.");
+  if (res.status === 429) throw new SttError("The transcription service is busy — some lines will be transcribed on this device.");
+  if (!res.ok) throw new SttError(`Haven's transcription answered ${res.status}.`);
+  noteUsage(out.usage);
+  return (out.text ?? "").trim();
 }
 
 /** 16 kHz mono float samples → a 16-bit WAV file. */
@@ -90,6 +129,7 @@ export const testStt = () => cloudTranscribe(new Float32Array(16_000), "en");
 export async function cloudTranscribe(audio: Float32Array, language: string, context = "") {
   const svc = cloudStt();
   if (!svc) throw new SttError("No transcription service is set up.");
+  if (svc.provider === "haven") return viaHaven(audio, language, context.slice(-600));
   const form = new FormData();
   form.append("file", toWav(audio), "speech.wav");
   const prompt = context.slice(-600);

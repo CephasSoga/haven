@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Check, Copy, NotebookPen, RotateCcw, Sparkles, Square, X } from "lucide-react";
-import { AiStopped, askJson, explain, tokenBudget, useAiReady, useAssistant } from "@/lib/ai";
+import { AiStopped, askJson, explain, tokenBudget, useAiReady, useAiSetup, useAssistant } from "@/lib/ai";
 import { cn } from "@/lib/utils";
 import { copyText } from "@/modules/meetings/agent";
 import { groupFor, useNotes } from "@/modules/notes/store";
@@ -53,6 +53,7 @@ const short = (s: string, n = 60) => (s.length > n ? `${s.slice(0, n - 1).trimEn
 export function AskPanel({ book, about, open, theme, onClose }: { book: Book; about: Selection | null; open: boolean; theme: Theme; onClose: () => void }) {
   const assistant = useAssistant();
   const ready = useAiReady();
+  const setup = useAiSetup();
   const navigate = useNavigate();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
@@ -167,7 +168,11 @@ export function AskPanel({ book, about, open, theme, onClose }: { book: Book; ab
 
             {!ready ? (
               <div className="rounded-2xl p-4 text-[14px]" style={{ background: `${theme.fg}0a` }}>
-                <p className="mb-3 opacity-80">To ask questions about what you read, add an API key for an AI service in Settings (Anthropic, OpenAI or Groq). It stays on this device.</p>
+                <p className="mb-3 opacity-80">
+                  {setup.short === "Needs you to sign in"
+                    ? "Asking about what you read uses Haven AI, included with your Haven account. Sign in in Settings to use it."
+                    : "You chose to use your own AI service: add its API key in Settings."}
+                </p>
                 <button onClick={() => navigate("/settings")} className="rounded-xl px-3 py-1.5 text-[13px] font-medium" style={{ background: theme.fg, color: theme.bg }}>
                   Open Settings
                 </button>

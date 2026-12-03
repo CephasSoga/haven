@@ -4,7 +4,7 @@ import { format, formatDistanceToNowStrict } from "date-fns";
 import { AlertTriangle, Check, ChevronLeft, GitBranch, KeyRound, Lock, Plus, RotateCw, Shield, Swords, Trash2, X } from "lucide-react";
 import { ask } from "@/components/confirm";
 import { Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Segmented, Select, Textarea } from "@/components/ui";
-import { explain, useAiReady } from "@/lib/ai";
+import { explain, useAiReady, useAiSetup } from "@/lib/ai";
 import { cn } from "@/lib/utils";
 import { strength, STRENGTH } from "@/modules/vault/crypto";
 import { analyzeDossier } from "./analyze";
@@ -169,6 +169,7 @@ function DossierList({ dossiers, onOpen, onNew }: { dossiers: Dossier[]; onOpen:
 function DossierForm({ dossier, onDone }: { dossier?: Dossier; onDone: (id?: string) => void }) {
   const { save, patch } = useDecisions();
   const ready = useAiReady();
+  const setup = useAiSetup();
   const [title, setTitle] = useState(dossier?.title ?? "");
   const [terrain, setTerrain] = useState<Terrain>(dossier?.terrain ?? "professional");
   const [problem, setProblem] = useState(dossier?.problem ?? "");
@@ -243,7 +244,7 @@ function DossierForm({ dossier, onDone }: { dossier?: Dossier; onDone: (id?: str
         <Button disabled={!title.trim() || busy} onClick={() => void submit(false)}>
           Save as draft
         </Button>
-        {!ready && <span className="text-[13px] text-muted">Needs an AI key in Settings.</span>}
+        {!ready && <span className="text-[13px] text-muted">{setup.short} — {setup.action}.</span>}
       </div>
     </div>
   );
@@ -265,6 +266,7 @@ function Block({ icon, title, children }: { icon: ReactNode; title: string; chil
 function DossierView({ dossier: d, onBack, onEdit }: { dossier: Dossier; onBack: () => void; onEdit: () => void }) {
   const { patch, remove } = useDecisions();
   const ready = useAiReady();
+  const setup = useAiSetup();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const a = d.analysis;
@@ -318,7 +320,7 @@ function DossierView({ dossier: d, onBack, onEdit }: { dossier: Dossier; onBack:
           <EmptyState
             icon={<GitBranch className="size-5" />}
             title="No tree yet"
-            body={ready ? "Generate the decision tree when the problem is laid out." : "Add an AI key in Settings to generate the tree."}
+            body={ready ? "Generate the decision tree when the problem is laid out." : `To generate the tree, ${setup.action}.`}
             action={
               <Button variant="primary" onClick={() => void generate()} disabled={busy || !ready}>
                 <GitBranch className={cn("size-4", busy && "animate-pulse")} /> {busy ? "Building the tree…" : "Generate the decision tree"}

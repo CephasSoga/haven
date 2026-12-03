@@ -1,4 +1,5 @@
 import { because, inApp } from "@/lib/platform";
+import { viaFetcher } from "@/lib/feedFetch";
 import { showIdFor, type Episode, type Show } from "./store";
 
 /**
@@ -50,7 +51,7 @@ async function feedText(url: string) {
     if (!res.ok) throw new PodcastError(`This show's feed answered ${res.status}.`);
     return res.text();
   }
-  const res = await fetch(`/api/feed?url=${encodeURIComponent(url)}`, { headers: { "X-Haven": "1" } });
+  const res = await viaFetcher(url);
   if (res.status === 404) throw new PodcastError("Podcasts need the Haven app (or Haven's own server) to read feeds.");
   if (!res.ok) throw new PodcastError(await res.text());
   return res.text();

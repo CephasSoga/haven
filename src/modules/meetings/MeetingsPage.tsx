@@ -26,7 +26,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { Button, Card, EmptyState, IconButton, Modal, PageHeader, Segmented, Select, Textarea } from "@/components/ui";
-import { explain, useAiReady, useAssistant } from "@/lib/ai";
+import { explain, useAiReady, useAiSetup, useAssistant } from "@/lib/ai";
 import { cn } from "@/lib/utils";
 import { formatDuration, PRIORITIES } from "@/modules/calendar/store";
 import { addEvent, addTask, copyText, summaryText, todayLabel, writeNotesPage } from "./agent";
@@ -130,6 +130,7 @@ export function MeetingsPage() {
 function MeetingView({ meeting, onBack, onDelete }: { meeting: Meeting; onBack: () => void; onDelete: () => void }) {
   const { update, setLanguage, mode, setMode } = useMeetings();
   const hasKey = useAiReady();
+  const setup = useAiSetup();
   const ai = useAssistant();
   // Writing the notes is a job of the app (notesJob.ts): it carries on when you leave this screen.
   const job = useNotesJobs((s) => s.jobs[meeting.id]);
@@ -338,8 +339,10 @@ function MeetingView({ meeting, onBack, onDelete }: { meeting: Meeting; onBack: 
           <Info className="mt-0.5 size-3.5 shrink-0" />
           {cloudProvider ? (
             <span>
-              Transcribed by {STT_PROVIDERS.find((p) => p.id === cloudProvider)?.label.split(" (")[0]} with your API key, chosen in Settings — the audio of each
-              sentence is sent to them. If they can't be reached, Haven transcribes on this device instead.
+              {cloudProvider === "haven"
+                ? "Transcribed by Haven's server, within your plan's monthly minutes — the audio of each sentence is sent there and isn't kept."
+                : `Transcribed by ${STT_PROVIDERS.find((p) => p.id === cloudProvider)?.label.split(" (")[0]} with your API key, chosen in Settings — the audio of each sentence is sent to them.`}{" "}
+              If it can't be reached, Haven transcribes on this device instead.
               {mode === "meeting" && " When you start, the browser asks what to share: pick the meeting's tab (keep “Share tab audio” on), or for the Zoom or Teams app, “Entire screen” with “Share system audio”."}
             </span>
           ) : mode === "mic" ? (
@@ -382,9 +385,9 @@ function MeetingView({ meeting, onBack, onDelete }: { meeting: Meeting; onBack: 
         </Button>
         {!hasKey && (
           <span className="text-[13px] text-muted">
-            Needs an AI key —{" "}
+            {setup.short} —{" "}
             <Link to="/settings" className="font-medium text-cal hover:underline">
-              add one in Settings
+              {setup.action.replace(" in Settings", "")} in Settings
             </Link>
           </span>
         )}

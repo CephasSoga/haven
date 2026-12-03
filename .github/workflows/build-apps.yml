@@ -1,7 +1,8 @@
 # Builds Haven's installers entirely on GitHub's machines — nothing is needed on your computer.
 #
 #   Windows: Haven_<version>_x64-setup.exe  (self-contained: ships the WebView2 runtime it needs)
-#   Android: Haven_<version>.apk            (64-bit ARM phones, signed so updates install over the old version)
+#   Android: Haven_<version>.apk            (every phone: 64- and 32-bit ARM, and x86-64; signed so updates install over the old version)
+#            Haven_<version>.aab            (the same app for the Google Play Store; a build artifact, not in the release)
 #
 # Run it from the repository's Actions tab ("Build apps" → "Run workflow"), or push a tag like v0.2.0.
 # The finished installers are attached to a GitHub Release.
@@ -74,7 +75,7 @@ jobs:
           if-no-files-found: error
 
   android:
-    name: Android app (.apk)
+    name: Android app (.apk, .aab)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -102,9 +103,11 @@ jobs:
           ndk-version: r27c
           link-to-sdk: true
 
+      # 64-bit ARM (most phones), 32-bit ARM (budget and Android Go phones, which can't install a 64-bit-only app)
+      # and x86-64 (Chromebooks, emulators).
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
 
       - uses: swatinem/rust-cache@v2
         with:
@@ -140,7 +143,8 @@ jobs:
       - name: Build the app
         env:
           NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        run: npx tauri android build --apk --target aarch64 --ci
+        # One APK that installs on every phone, and a bundle for the Play Store (which sends each phone only its part).
+        run: npx tauri android build --apk --aab --target aarch64 armv7 x86_64 --ci
 
       - name: Sign the app
         env:
@@ -179,12 +183,27 @@ jobs:
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
             --out "out/Haven_${VERSION}.apk" aligned.apk
           "$BT/apksigner" verify --print-certs "out/Haven_${VERSION}.apk" | head -3
+          # The Play Store bundle, signed with the same key (Play uses it as the upload key).
+          AAB=$(find src-tauri/gen/android/app/build/outputs/bundle -name "*.aab" | head -1)
+          echo "Bundle: $AAB"
+          mkdir -p play
+          cp "$AAB" "play/Haven_${VERSION}.aab"
+          jarsigner -keystore haven.p12 -storetype PKCS12 -storepass:env KEYSTORE_PASSWORD -keypass:env KEYSTORE_PASSWORD \
+            -sigalg SHA256withRSA -digestalg SHA-256 "play/Haven_${VERSION}.aab" haven
+          ls -la out play
           rm -f haven.p12
 
       - uses: actions/upload-artifact@v4
         with:
           name: haven-android
           path: out/*.apk
+          if-no-files-found: error
+
+      # For uploading to the Play Console by hand (Actions → this run → Artifacts).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-bundle
+          path: play/*.aab
           if-no-files-found: error
 
   release:
@@ -195,6 +214,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
+          # The installers only: the Play Store bundle stays an artifact.
+          pattern: haven-*
           merge-multiple: true
 
       # latest.json is what the Windows app's updater reads; version.json is for the Android app,
@@ -213,6 +234,10 @@ jobs:
           jq -n --arg v "$APP_VERSION" --arg n "$NOTES" --arg d "$DATE" --arg exe "$BASE/$EXE" --arg apk "$BASE/$APK" \
             '{version: $v, notes: $n, date: $d, exe: $exe, apk: $apk}' > dist/version.json
           rm "dist/$EXE.sig"
+          # The same installers under names that never change, so a website can always link to
+          # …/releases/latest/download/Haven-Setup.exe and …/Haven.apk.
+          cp "dist/$EXE" dist/Haven-Setup.exe
+          cp "dist/$APK" dist/Haven.apk
           ls -la dist
           cat dist/version.json
 

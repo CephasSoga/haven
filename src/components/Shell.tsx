@@ -84,7 +84,7 @@ const SETTINGS: NavItem = { path: "/settings", name: "Settings", icon: Settings,
 function Logo() {
   return (
     <div className="flex items-center gap-2.5 px-3">
-      <img src="/favicon.svg" alt="" className="size-8 rounded-[10px] shadow-soft" />
+      <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-8 rounded-[10px] shadow-soft" />
       <span className="font-serif text-[26px] leading-none">Haven</span>
     </div>
   );

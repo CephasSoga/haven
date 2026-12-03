@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, ArrowUpRight, BookmarkCheck, BookmarkPlus, Check, Layers, Newspaper, Plus, RefreshCw, Rss, Settings2, Sparkles, X } from "lucide-react";
 import { Link } from "react-router";
 import { Button, Card, Field, Input, Modal, PageHeader, Select, Switch } from "@/components/ui";
-import { useAiReady, useAssistant } from "@/lib/ai";
+import { useAiReady, useAiSetup, useAssistant } from "@/lib/ai";
 import { parseDay, todayKey } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { useNotes } from "@/modules/notes/store";
@@ -512,6 +512,7 @@ function Preferences() {
 function CustomizeDialog({ open, onClose, onApply }: { open: boolean; onClose: () => void; onApply: () => void }) {
   const f = useFeed();
   const hasKey = useAiReady();
+  const setup = useAiSetup();
   const ai = useAssistant();
   return (
     <Modal
@@ -562,9 +563,9 @@ function CustomizeDialog({ open, onClose, onApply }: { open: boolean; onClose: (
               `${ai} reads the morning's headlines and writes a short “In brief” summary plus why the biggest stories matter. Costs a fraction of a cent per edition.`
             ) : (
               <>
-                Needs an AI key —{" "}
+                {setup.short} —{" "}
                 <Link to="/settings" onClick={onClose} className="font-medium text-cal hover:underline">
-                  add one in Settings
+                  {setup.action.replace(" in Settings", "")} in Settings
                 </Link>
                 . Everything else works without it.
               </>

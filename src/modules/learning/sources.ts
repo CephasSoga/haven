@@ -1,4 +1,5 @@
 import { because, inApp } from "@/lib/platform";
+import { viaFetcher } from "@/lib/feedFetch";
 
 /*
  * Where free learning material is found. Each source is searched from your device, with no account:
@@ -81,7 +82,7 @@ async function fetchOut(url: string, name: string, open: boolean): Promise<Respo
       res = await fetch(url, { connectTimeout: 15_000, headers: { "User-Agent": "Mozilla/5.0 (compatible; Haven learning)" } });
     } else if (open) res = await fetch(url);
     else {
-      res = await fetch(`/api/feed?url=${encodeURIComponent(url)}`, { headers: { "X-Haven": "1" } });
+      res = await viaFetcher(url);
       if (res.status === 404) throw new LearnError(`${name} can only be searched in the Haven app (or with Haven's own server).`);
     }
   } catch (e) {

@@ -8,9 +8,9 @@ import { strength, STRENGTH } from "@/modules/vault/crypto";
 
 type Step = "signin" | "signup" | "confirm" | "forgot" | "reset";
 
-/** Shown when accounts are on and nobody is signed in. */
-export function AuthScreen() {
-  const [step, setStep] = useState<Step>("signin");
+/** Shown when accounts are on and nobody is signed in. On the web, `onHome` goes back to the home screen. */
+export function AuthScreen({ start = "signin", onHome }: { start?: "signin" | "signup"; onHome?: () => void } = {}) {
+  const [step, setStep] = useState<Step>(start);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -50,7 +50,7 @@ export function AuthScreen() {
         <div className="absolute inset-0 opacity-50 mix-blend-soft-light" style={{ background: "radial-gradient(circle at 25% 20%, rgba(255,255,255,.8), transparent 40%), radial-gradient(circle at 80% 85%, rgba(0,0,0,.4), transparent 50%)" }} />
         <div className="relative flex h-full flex-col justify-between p-12 text-white">
           <div className="flex items-center gap-3">
-            <img src="/favicon.svg" alt="" className="size-10 rounded-xl shadow-float" />
+            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-10 rounded-xl shadow-float" />
             <span className="font-serif text-3xl">Haven</span>
           </div>
           <div className="max-w-md">
@@ -66,8 +66,13 @@ export function AuthScreen() {
       {/* Form */}
       <div className="relative z-10 flex items-center justify-center px-5 py-10">
         <div className="w-full max-w-[400px]">
+          {onHome && (
+            <button onClick={onHome} className="mb-6 flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink">
+              <ArrowLeft className="size-4" /> About Haven
+            </button>
+          )}
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-            <img src="/favicon.svg" alt="" className="size-9 rounded-xl" />
+            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-9 rounded-xl" />
             <span className="font-serif text-[28px]">Haven</span>
           </div>
 

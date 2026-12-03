@@ -64,6 +64,15 @@ function getWorker() {
   return worker;
 }
 
+/**
+ * The model for redoing a transcript after the meeting: "small" is much better, but needs about 1 GB of memory,
+ * which phones with 4 GB or less can't spare (the app would be closed). They use "base", the live model, instead.
+ */
+export function improveModel(): WhisperModel {
+  const gb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return gb !== undefined && gb <= 4 ? "base" : "small";
+}
+
 /** Downloads (first time) and warms up a speech model. */
 export function prepareModel(onStatus: (s: Status) => void, model: WhisperModel = "base") {
   const mine = (s: Status & { model?: WhisperModel }) => s.model === model && onStatus(s);

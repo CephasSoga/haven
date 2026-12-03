@@ -39,7 +39,7 @@ export async function notify(title: string, body: string) {
     if (onAndroid) await ensureChannel(n);
     n.sendNotification({ title, body, channelId: onAndroid ? CHANNEL : undefined });
   } else if ("Notification" in window && Notification.permission === "granted") {
-    new Notification(title, { body, icon: "/favicon.svg" });
+    new Notification(title, { body, icon: `${import.meta.env.BASE_URL}favicon.svg` });
   }
 }
 
