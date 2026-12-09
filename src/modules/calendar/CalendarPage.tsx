@@ -17,12 +17,12 @@ import { AnimatePresence, motion } from "motion/react";
 import { Button, IconButton, PageHeader, Segmented } from "@/components/ui";
 import { useSettings } from "@/store/settings";
 import { dayKey, parseDay } from "@/lib/dates";
-import { fromMinutes, useCalendar, toMinutes, type EventDraft, type Task, type TaskDraft } from "./store";
+import { draftOf, fromMinutes, isRepeating, useCalendar, toMinutes, type EventDraft, type Task, type TaskDraft } from "./store";
 import { buildBlocks, slotsUntilNow, usePlan, type Block } from "./plan";
 import { MonthView } from "./MonthView";
 import { TimeGrid } from "./TimeGrid";
 import { TaskPanel } from "./TaskPanel";
-import { EventDialog } from "./EventDialog";
+import { askScope, EventDialog } from "./EventDialog";
 import { TaskDialog, newTaskDraft } from "./TaskDialog";
 import { HoursDialog } from "./HoursDialog";
 import { TimeInsights } from "./TimeInsights";
@@ -84,8 +84,8 @@ export function CalendarPage() {
       if (bill) setBillDraft({ ...bill });
     } else if (b.kind === "renewal") navigate("/subscriptions");
     else if (b.kind === "event") {
-      const e = events.find((x) => x.id === b.id);
-      if (e) setEventDraft({ ...e });
+      const d = draftOf(events, b.id, b.date);
+      if (d) setEventDraft(d);
     } else {
       const t = tasks.find((x) => x.id === b.id);
       if (t) openTask(t);
@@ -96,12 +96,15 @@ export function CalendarPage() {
     t.done ? reopenTask(t.id) : completeTask(t.id, slotsUntilNow(plan.byTask.get(t.id)?.slots ?? []));
 
   /** Dropping a task pins it there (and resizing sets its length); dropping an event moves it. */
-  const commit = (b: Block, date: string, start: string, end: string) => {
+  const commit = async (b: Block, date: string, start: string, end: string) => {
     if (b.kind === "event") {
       const e = events.find((x) => x.id === b.id);
       if (!e) return;
-      const repeating = e.repeat && e.repeat !== "none";
-      save({ ...e, date: repeating ? e.date : date, start, end });
+      if (!isRepeating(e)) return save({ ...e, date, start, end });
+      // A day of a repeating event dropped on another day moves just that day; at another time, you choose.
+      const scope = date !== b.date ? "this" : await askScope("move");
+      if (!scope) return;
+      save({ ...e, date: scope === "all" ? e.date : date, start, end, occurrence: b.date }, scope);
       return;
     }
     const t = tasks.find((x) => x.id === b.id);

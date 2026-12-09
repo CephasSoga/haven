@@ -5,8 +5,25 @@ import { Button, ColorPicker, Field, Input, Modal, Select, Switch, Textarea } fr
 import { dayKey, parseDay } from "@/lib/dates";
 import { cn, swatch } from "@/lib/utils";
 import { useSettings } from "@/store/settings";
-import { fromMinutes, REPEAT_LABELS, repeatSummary, toMinutes, useCalendar, weeklyDays, type EventDraft, type Repeat } from "./store";
+import { choose } from "@/components/confirm";
+import { fromMinutes, isRepeating, REPEAT_LABELS, repeatSummary, toMinutes, useCalendar, weeklyDays, type EventDraft, type Repeat, type Scope } from "./store";
 import { DateField, TimeField } from "@/components/pickers";
+
+/** For a day of a repeating event: change (or move, or delete) only that day, that day and the ones after, or all of them. */
+export function askScope(action: "change" | "move" | "delete") {
+  const verb = { change: "Change", move: "Move", delete: "Delete" }[action];
+  return choose<Scope>({
+    title: `${verb} which days?`,
+    body: "This event repeats.",
+    confirmLabel: verb,
+    danger: action === "delete",
+    choices: [
+      { value: "this", label: "Only this day", hint: "The others stay as they are" },
+      { value: "following", label: "This day and the ones after", hint: "Earlier days stay as they are" },
+      { value: "all", label: "Every day", hint: "The whole series" },
+    ],
+  });
+}
 
 export function EventDialog({ draft, onClose }: { draft: EventDraft | null; onClose: () => void }) {
   const save = useCalendar((s) => s.save);
@@ -38,17 +55,37 @@ export function EventDialog({ draft, onClose }: { draft: EventDraft | null; onCl
   const week = Array.from({ length: 7 }, (_, i) => (i + weekStartsOn) % 7);
   const chosen = weeklyDays(f);
 
-  const submit = () => {
+  // Opened on one day of a repeating event: what's saved or deleted depends on which days you pick.
+  const series = f.id && f.occurrence ? useCalendar.getState().events.find((e) => e.id === f.id) : undefined;
+  const inSeries = !!series && isRepeating(series);
+
+  const submit = async () => {
     if (invalid) return;
-    save({
-      ...f,
-      title: f.title.trim(),
-      location: f.location?.trim() || undefined,
-      notes: f.notes?.trim() || undefined,
-      // Weekdays only mean something for weekly events, and an end date only for repeating ones.
-      days: f.repeat === "weekly" ? chosen : undefined,
-      until: repeating ? f.until : undefined,
-    });
+    // Nothing changed: nothing to ask.
+    if (inSeries && JSON.stringify(f) === JSON.stringify(draft)) return onClose();
+    const scope: Scope | null = inSeries ? await askScope("change") : "all";
+    if (!scope) return;
+    save(
+      {
+        ...f,
+        // The whole series keeps its first day, unless you picked another one.
+        date: inSeries && scope === "all" && f.date === f.occurrence ? series!.date : f.date,
+        title: f.title.trim(),
+        location: f.location?.trim() || undefined,
+        notes: f.notes?.trim() || undefined,
+        // Weekdays only mean something for weekly events, and an end date only for repeating ones.
+        days: f.repeat === "weekly" ? chosen : undefined,
+        until: repeating ? f.until : undefined,
+      },
+      scope,
+    );
+    onClose();
+  };
+
+  const del = async () => {
+    const scope: Scope | null = inSeries ? await askScope("delete") : "all";
+    if (!scope) return;
+    remove(f.id!, f.occurrence, scope);
     onClose();
   };
 
@@ -61,13 +98,7 @@ export function EventDialog({ draft, onClose }: { draft: EventDraft | null; onCl
       footer={
         <>
           {f.id && (
-            <Button
-              variant="danger"
-              onClick={() => {
-                remove(f.id!);
-                onClose();
-              }}
-            >
+            <Button variant="danger" onClick={() => void del()}>
               <Trash2 className="size-4" /> Delete
             </Button>
           )}
@@ -75,7 +106,7 @@ export function EventDialog({ draft, onClose }: { draft: EventDraft | null; onCl
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={submit} disabled={invalid}>
+          <Button variant="primary" onClick={() => void submit()} disabled={invalid}>
             {f.id ? "Save changes" : "Add event"}
           </Button>
         </>
@@ -85,7 +116,7 @@ export function EventDialog({ draft, onClose }: { draft: EventDraft | null; onCl
         className="flex flex-col gap-5"
         onSubmit={(e) => {
           e.preventDefault();
-          submit();
+          void submit();
         }}
       >
         <input
@@ -97,7 +128,7 @@ export function EventDialog({ draft, onClose }: { draft: EventDraft | null; onCl
         />
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label={repeating ? "Starts on" : "Date"} className="col-span-2 sm:col-span-1">
+          <Field label={inSeries ? "This day" : repeating ? "Starts on" : "Date"} className="col-span-2 sm:col-span-1">
             {(id) => <DateField id={id} value={f.date} onChange={(v) => v && patch({ date: v })} />}
           </Field>
           <div className="col-span-2 flex items-end pb-2.5 sm:col-span-1">
@@ -202,10 +233,19 @@ export function EventDialog({ draft, onClose }: { draft: EventDraft | null; onCl
           {repeating && (
             <div className={cn("flex items-center gap-2 text-[13px]", endsBeforeStart ? "text-neg" : "text-muted")}>
               <RepeatIcon className="size-3.5 shrink-0" />
-              {endsBeforeStart ? "The last day is before the first one." : repeatSummary({ ...f, days: chosen }, weekStartsOn, { withStart: true })}
+              {endsBeforeStart ? "The last day is before the first one." : repeatSummary({ ...f, date: inSeries ? series!.date : f.date, days: chosen }, weekStartsOn, { withStart: true })}
             </div>
           )}
         </div>
+
+        {!allDay && (
+          <div className="flex flex-col gap-1">
+            <Switch label="Work session: time for my tasks" checked={!!f.forTasks} onChange={(forTasks) => patch({ forTasks: forTasks || undefined })} />
+            <p className="text-[12px] text-muted">
+              Once you have work sessions, Haven puts your work tasks inside them (instead of anywhere in your working hours), and counts that time once.
+            </p>
+          </div>
+        )}
 
         <Field label="Color">{() => <ColorPicker value={f.color} onChange={(color) => patch({ color })} />}</Field>
 

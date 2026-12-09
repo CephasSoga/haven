@@ -49,8 +49,10 @@ type Prefs = {
   /** Minutes a day */
   goal: number;
   lang: Lang;
-  /** Spoken guidance (and breathing words) with the device's voice */
+  /** Spoken guidance (and breathing words) */
   voice: boolean;
+  /** Which voice speaks, per language: a natural on-device voice (Piper id), or "device" for the system's own. Absent: the first natural one. */
+  speaker?: Partial<Record<Lang, string>>;
   /** Soft rising and falling tones while breathing */
   tones: boolean;
   /** A small vibration at each change of breath (phones) */

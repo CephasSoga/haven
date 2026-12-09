@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { format, formatDistanceToNowStrict, isToday } from "date-fns";
-import { Check, Flower2, Pause, Play, Square, Trash2, Volume2, Wind, Headphones, Timer as TimerIcon, Bell } from "lucide-react";
+import { Check, Flower2, Loader2, Pause, Play, Square, Trash2, Volume2, Wind, Headphones, Timer as TimerIcon, Bell } from "lucide-react";
 import { Button, Card, CardHeader, Progress, Segmented, Select, Switch, Textarea } from "@/components/ui";
 import { TimeField } from "@/components/pickers";
 import { ask } from "@/components/confirm";
@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 import { useFocus } from "../store";
 import { GUIDED, PATTERNS, STEP_WORDS, type Lang } from "./scripts";
 import { AMBIENCES, lastDays, MOODS, setReminder, streak, useMeditation, type Kind } from "./store";
-import { canSpeak, clearFinished, endMeditation, pauseMeditation, resumeMeditation, startMeditation, useLive } from "./engine";
+import { canSpeak, clearFinished, endMeditation, pauseMeditation, resumeMeditation, sentencesOf, speakerFor, startMeditation, useLive } from "./engine";
+import { canUseNaturalVoice, MEDITATION_VOICES, prepareNaturalVoice, useNaturalVoice, warmNaturalVoice } from "./natural";
 
 const ACCENT = "#2f8f83";
 const LENGTHS = [1, 2, 3, 5, 10];
@@ -46,7 +47,16 @@ function Setup() {
   const [mood, setMood] = useState<number | undefined>();
   const lang = prefs.lang;
 
-  const start = () => {
+  const voiceState = useNaturalVoice();
+  const speaker = prefs.voice ? speakerFor(lang) : null;
+  useEffect(() => {
+    if (speaker) void warmNaturalVoice(speaker);
+  }, [speaker]);
+  const start = async () => {
+    // The natural voice: downloaded the first time, and its first sentence made before the bell.
+    const natural = prefs.voice && kind !== "timer" ? speakerFor(lang) : null;
+    const ref = kind === "breathe" ? pattern : kind === "guided" ? guided : "timer";
+    if (natural) await prepareNaturalVoice(natural, sentencesOf(kind, ref, lang));
     if (kind === "breathe") {
       const p = PATTERNS.find((x) => x.id === pattern)!;
       startMeditation({ kind, ref: p.id, name: p.name[lang], length: prefs.breathMinutes * 60, settle: 3, moodBefore: mood, lang });
@@ -126,8 +136,17 @@ function Setup() {
                 ? "This device can't speak: the guidance shows on screen."
                 : "Sit comfortably. It keeps going if you look at something else in Haven."}
           </p>
-          <Button variant="primary" onClick={start}>
-            <Play className="size-4" fill="currentColor" /> Begin
+          <Button variant="primary" onClick={() => void start()} disabled={voiceState.preparing}>
+            {voiceState.preparing ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                {voiceState.progress > 0 && voiceState.progress < 1 ? `Downloading the voice ${Math.round(voiceState.progress * 100)}%` : "Preparing the voice…"}
+              </>
+            ) : (
+              <>
+                <Play className="size-4" fill="currentColor" /> Begin
+              </>
+            )}
           </Button>
         </div>
       </div>
@@ -448,6 +467,7 @@ function Recent() {
 
 function SettingsCard() {
   const prefs = useMeditation();
+  const voiceFailed = useNaturalVoice((s) => s.failed);
   return (
     <Card>
       <CardHeader title="Settings" />
@@ -465,6 +485,31 @@ function SettingsCard() {
           />
         </div>
         <Switch label={canSpeak() ? "Spoken guidance" : "Spoken guidance (not available on this device)"} checked={prefs.voice && canSpeak()} onChange={(voice) => prefs.set({ voice })} />
+        {prefs.voice && canSpeak() && (
+          <div className="flex flex-col gap-1 text-[13px]">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted">Voice</span>
+              <Select
+                value={speakerFor(prefs.lang) ?? "device"}
+                onChange={(e) => prefs.set({ speaker: { ...prefs.speaker, [prefs.lang]: e.target.value } })}
+                className="h-9 w-56 text-[13px]"
+                aria-label="Voice"
+              >
+                {canUseNaturalVoice() &&
+                  MEDITATION_VOICES[prefs.lang].map((v) => (
+                    <option key={v.id} value={v.id}>
+                      Natural · {v.label}
+                    </option>
+                  ))}
+                {typeof speechSynthesis !== "undefined" && <option value="device">This device's voice</option>}
+              </Select>
+            </div>
+            {speakerFor(prefs.lang) && (
+              <span className="text-[12px] text-faint">Made on this device. Downloaded once (about 90 MB), then works offline.</span>
+            )}
+            {voiceFailed && <span className="text-[12px] text-neg">The natural voice wasn't ready in time, so the device's voice took over. It keeps loading and takes over as soon as it's ready.</span>}
+          </div>
+        )}
         <Switch label="Breathing tones" checked={prefs.tones} onChange={(tones) => prefs.set({ tones })} />
         {onAndroid && <Switch label="Vibrate with each breath" checked={prefs.vibrate} onChange={(vibrate) => prefs.set({ vibrate })} />}
         <div className="flex flex-col gap-2 border-t border-line pt-4">

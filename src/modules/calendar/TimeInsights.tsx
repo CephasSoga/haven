@@ -16,6 +16,21 @@ const TASKS = swatch("teal").fg;
 const minutesOf = (b: Block) => (b.start && b.end ? Math.max(0, toMinutes(b.end) - toMinutes(b.start)) : 0);
 const hours = (min: number) => formatDuration(Math.round(min));
 
+type Span = [number, number];
+const span = (b: Block): Span => [toMinutes(b.start!), toMinutes(b.end!)];
+/** Spans joined where they overlap. */
+function merge(list: Span[]): Span[] {
+  const out: Span[] = [];
+  for (const [a, b] of [...list].sort((x, y) => x[0] - y[0])) {
+    const last = out.at(-1);
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+/** Minutes where two lists of spans meet (each list without overlaps of its own). */
+const overlap = (a: Span[], b: Span[]) => a.reduce((s, [x, y]) => s + b.reduce((t, [p, q]) => t + Math.max(0, Math.min(y, q) - Math.max(x, p)), 0), 0);
+
 /** Where your time goes in a week or a month: events, planned and finished tasks, and how full your working hours are. */
 export function TimeInsights({ open, onClose, cursor, weekStartsOn }: { open: boolean; onClose: () => void; cursor: Date; weekStartsOn: 0 | 1 }) {
   const { events, tasks, prefs } = useCalendar();
@@ -51,11 +66,14 @@ export function TimeInsights({ open, onClose, cursor, weekStartsOn }: { open: bo
     days.forEach((d, i) => {
       const work = rangesOf(prefs.work[getDay(d)]);
       capacity += work.reduce((s, [a, b]) => s + b - a, 0);
-      for (const b of blocks.get(dayKey(d)) ?? []) {
-        const min = minutesOf(b);
-        if (!min) continue;
-        // Overlap with that day's working hours, for "how full is my week".
-        for (const [ws, we] of work) booked += Math.max(0, Math.min(we, toMinutes(b.end!)) - Math.max(ws, toMinutes(b.start!)));
+      const list = (blocks.get(dayKey(d)) ?? []).filter((b) => minutesOf(b) > 0 && (b.kind === "event" || b.kind === "task"));
+      // Time is counted once: a task done during an event (a work session, say) counts as the task, not twice.
+      const taskTime = merge(list.filter((b) => b.kind === "task").map(span));
+      // How full the working hours are: everything booked, overlaps counted once.
+      booked += overlap(merge(list.map(span)), work);
+      for (const b of list) {
+        const min = b.kind === "event" ? minutesOf(b) - overlap(taskTime, [span(b)]) : minutesOf(b);
+        if (min <= 0) continue;
         if (b.kind === "event") {
           perDay[i].events += min;
           const key = b.title.trim().toLowerCase() || "untitled";

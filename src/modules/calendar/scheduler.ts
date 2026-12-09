@@ -12,8 +12,11 @@ import { PRIORITIES, expandEvents, fromMinutes, rangesOf, toMinutes, type Calend
  * reaches as far as the latest deadline, so a long project is planned to its end.
  */
 
-/** blocked: waits for something that can't be planned (on hold, or no room). paused: its project is on hold. */
-export type TaskStatus = "on-track" | "tight" | "late" | "unscheduled" | "done" | "blocked" | "paused";
+/**
+ * blocked: waits for something that can't be planned (on hold, or no room). paused: its project is on hold.
+ * unplanned: automatic planning is off and you haven't put it on the calendar yet.
+ */
+export type TaskStatus = "on-track" | "tight" | "late" | "unscheduled" | "done" | "blocked" | "paused" | "unplanned";
 
 /** The latest the planner looks ahead, however far deadlines are. */
 const MAX_HORIZON = 400;
@@ -84,6 +87,17 @@ function freeIn([from, to]: Interval, busy: Interval[]): Interval[] {
 
 const len = (s: Slot) => toMinutes(s.end) - toMinutes(s.start);
 
+/** Intervals joined where they touch or overlap, in order. */
+function merged(list: Interval[]): Interval[] {
+  const out: Interval[] = [];
+  for (const [a, b] of [...list].sort((x, y) => x[0] - y[0])) {
+    const last = out.at(-1);
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+
 export function schedule({
   tasks,
   events,
@@ -120,7 +134,9 @@ export function schedule({
   const isPast = (s: Slot) => s.date < today || (s.date === today && toMinutes(s.end) <= nowMin);
 
   // Fixed commitments: timed events (with breathing room) and tasks you pinned.
+  // Work sessions are the opposite: time set aside for tasks, so tasks go inside them.
   const fixed = new Map<string, Interval[]>();
+  const sessions = new Map<string, Interval[]>();
   const block = (map: Map<string, Interval[]>, key: string, iv: Interval) => map.set(key, [...(map.get(key) ?? []), iv]);
   const occ = expandEvents(events, days);
   for (const [key, list] of occ) {
@@ -128,9 +144,11 @@ export function schedule({
       if (!e.start) continue; // all-day events don't block time
       const s = toMinutes(e.start);
       const end = e.end ? toMinutes(e.end) : s + 60;
-      block(fixed, key, [s - prefs.buffer, end + prefs.buffer]);
+      if (e.forTasks) block(sessions, key, [s, end]);
+      else block(fixed, key, [s - prefs.buffer, end + prefs.buffer]);
     }
   }
+  const auto = prefs.autoPlan !== false;
 
   const open = tasks.filter((t) => !t.done);
   // Tasks of a project on hold stay off the plan until it's picked up again.
@@ -207,7 +225,10 @@ export function schedule({
         if (startDate && key < startDate) continue;
         if (after && key < after.date) continue;
         // A day can have several stretches of hours (e.g. early morning and evening); try each in turn.
-        for (const range of rangesOf(prefs[eff.get(t.id)!.schedule][getDay(days[i])])) {
+        // Once you have work sessions, work tasks go into them (and only them): that's when you said you'd do them.
+        const kind = eff.get(t.id)!.schedule;
+        const windows = kind === "work" && sessions.size ? (sessions.get(key) ?? []) : rangesOf(prefs[kind][getDay(days[i])]);
+        for (const range of merged(windows)) {
           if (remaining <= 0) break;
           const win: Interval = [...range];
           if (key === today) win[0] = Math.max(win[0], anchor);
@@ -243,9 +264,10 @@ export function schedule({
   };
 
   // Hard deadlines win over priority: if one would be missed, promote it and plan again.
+  // With automatic planning off, tasks wait until you put them on the calendar yourself.
   const boost = new Map<string, number>();
-  let byTask = place(boost);
-  for (let pass = 0; pass < 6; pass++) {
+  let byTask = auto ? place(boost) : new Map<string, TaskPlan>(flexible.map((t) => [t.id, { status: "unplanned", slots: [] }]));
+  for (let pass = 0; auto && pass < 6; pass++) {
     const behind = flexible.filter((t) => {
       const e = eff.get(t.id)!;
       return e.hardDeadline && e.deadline && e.deadline >= today && byTask.get(t.id)?.status === "late" && (boost.get(t.id) ?? 0) < 4;

@@ -42,9 +42,12 @@ together, keeping Plus's AI allowance well under its price.
 ## 3. Functions
 
 ```
-npx supabase functions deploy ai transcribe plan billing feed --project-ref <ref>
+npx supabase functions deploy ai transcribe plan billing feed account --project-ref <ref>
 npx supabase functions deploy stripe-webhook --no-verify-jwt --project-ref <ref>
 ```
+
+`account` deletes an account from Settings → Account → Delete account (required by Google Play): it deletes the
+person's Stripe customer (ending Plus at once), their book files and the account, with all its rows.
 
 Supabase stops a function after 150 s on the free tier (400 s on paid plans). The longest requests (decision
 analysis, long meetings) can take a few minutes, so a paid Supabase plan is advisable once people use them.

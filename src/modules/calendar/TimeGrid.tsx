@@ -215,7 +215,10 @@ export function TimeGrid({
                 { from: 0, gaps: [] },
               );
               const shaded = [...gaps.gaps, ...(gaps.from < 24 * 60 ? [[gaps.from, 24 * 60] as [number, number]] : [])];
-              const placed = layout((blocks.get(key) ?? []).filter((b) => !drag?.moved || b.key !== drag.b.key));
+              const shown = (blocks.get(key) ?? []).filter((b) => !drag?.moved || b.key !== drag.b.key);
+              // Work sessions sit behind, full width; the tasks inside them are laid out on top.
+              const sessions = shown.filter((b) => b.session && b.start && b.end);
+              const placed = layout(shown.filter((b) => !sessions.includes(b)));
               return (
                 <div
                   key={key}
@@ -234,20 +237,41 @@ export function TimeGrid({
                     <div key={h} className="absolute inset-x-0 border-t border-line/70" style={{ top: h * HOUR }} />
                   ))}
 
-                  {placed.map(({ b, s, e, col, cols: n }) => (
-                    <GridBlock
-                      key={b.key}
-                      b={b}
-                      top={(s / 60) * HOUR}
-                      height={((e - s) / 60) * HOUR}
-                      left={`calc(${(col / n) * 100}% + 2px)`}
-                      width={`calc(${100 / n}% - 4px)`}
-                      wide={wide}
-                      onPointerDown={(ev, mode) => startDrag(ev, b, dayIdx, mode)}
-                      onToggle={() => onToggle(b)}
-                      onOpen={() => onOpen(b)}
-                    />
-                  ))}
+                  {sessions.map((b) => {
+                    const s = toMinutes(b.start!);
+                    const e = toMinutes(b.end!);
+                    return (
+                      <GridBlock
+                        key={b.key}
+                        b={b}
+                        top={(s / 60) * HOUR}
+                        height={((e - s) / 60) * HOUR}
+                        left="2px"
+                        width="calc(100% - 4px)"
+                        wide={wide}
+                        onPointerDown={(ev, mode) => startDrag(ev, b, dayIdx, mode)}
+                        onOpen={() => onOpen(b)}
+                      />
+                    );
+                  })}
+                  {placed.map(({ b, s, e, col, cols: n }) => {
+                    // Inside a work session: set in a little, so the session's edge shows.
+                    const inset = sessions.some((x) => toMinutes(x.start!) < e && toMinutes(x.end!) > s) ? 8 : 0;
+                    return (
+                      <GridBlock
+                        key={b.key}
+                        b={b}
+                        top={(s / 60) * HOUR}
+                        height={((e - s) / 60) * HOUR}
+                        left={`calc(${(col / n) * 100}% + ${2 + inset}px)`}
+                        width={`calc(${100 / n}% - ${4 + inset}px)`}
+                        wide={wide}
+                        onPointerDown={(ev, mode) => startDrag(ev, b, dayIdx, mode)}
+                        onToggle={() => onToggle(b)}
+                        onOpen={() => onOpen(b)}
+                      />
+                    );
+                  })}
 
                   {drag?.moved && drag.day === dayIdx && (
                     <GridBlock
@@ -315,6 +339,8 @@ function GridBlock({
       className={cn(
         "group absolute z-10 flex cursor-grab touch-none flex-col overflow-hidden border-l-[3px] px-1.5 text-left text-[12px] leading-tight transition-shadow active:cursor-grabbing",
         short ? "justify-center rounded-[4px] py-0" : "rounded-lg py-1",
+        // A work session is a band behind its tasks; its name sits at the bottom, where tasks placed from its start don't cover it.
+        b.session && !dragging && "z-0 flex-col-reverse justify-start border border-l-[3px] border-dashed",
         dragging && "z-30 shadow-float ring-2 ring-cal/40",
         b.done && "opacity-55",
       )}
@@ -324,7 +350,7 @@ function GridBlock({
         left,
         width,
         borderColor: late ? "var(--neg)" : sw.fg,
-        background: b.done ? "var(--sunken)" : sw.soft,
+        background: b.done ? "var(--sunken)" : b.session ? `color-mix(in srgb, ${sw.soft} 55%, transparent)` : sw.soft,
         backgroundImage: task && !b.done ? `repeating-linear-gradient(-45deg, transparent 0 6px, ${sw.fg}12 6px 8px)` : undefined,
       }}
     >

@@ -67,6 +67,8 @@ Deno.serve(async (req) => {
     },
     { onConflict: "user_id" },
   );
+  // The account was deleted (deleting it also deletes the Stripe customer, which sends this event): nothing to keep.
+  if (error?.code === "23503") return new Response("account deleted");
   if (error) {
     console.error("stripe-webhook", error.message);
     // Stripe tries again later.

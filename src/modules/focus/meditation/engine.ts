@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { breathTone, chime, playMix, stopMix } from "../sound";
 import { GUIDED, PATTERNS, STEP_WORDS, type BreathStep, type Lang } from "./scripts";
 import { AMBIENCES, useMeditation, type Kind, type Sitting } from "./store";
+import { canUseNaturalVoice, forgetNaturalVoice, MEDITATION_VOICES, sayNatural, stopNatural } from "./natural";
 
 /*
  * A meditation in progress. Its clock lives here, so it carries on while you look at something else in
@@ -50,6 +51,7 @@ export function pauseMeditation() {
   const { run } = useLive.getState();
   if (run && !run.pausedAt) useLive.setState({ run: { ...run, pausedAt: Date.now() } });
   synth?.cancel();
+  stopNatural();
 }
 
 export function resumeMeditation() {
@@ -67,6 +69,7 @@ export function endMeditation() {
 
 function finish(run: Run, seconds: number, completed: boolean) {
   synth?.cancel();
+  forgetNaturalVoice();
   if (completed) chime("bowl");
   const minutes = Math.round(seconds / 60);
   useLive.setState({
@@ -82,10 +85,27 @@ export const clearFinished = () => useLive.setState({ finished: null });
 /* ---------- Voice ---------- */
 
 const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-export const canSpeak = () => !!synth;
+export const canSpeak = () => !!synth || canUseNaturalVoice();
+
+/** The natural voice chosen for a language, or null for the device's own voice. */
+export function speakerFor(lang: Lang): string | null {
+  const chosen = useMeditation.getState().speaker?.[lang];
+  if (chosen === "device" || !canUseNaturalVoice()) return null;
+  return MEDITATION_VOICES[lang].find((v) => v.id === chosen)?.id ?? MEDITATION_VOICES[lang][0]?.id ?? null;
+}
+
+/** Everything a meditation will say, in order: what the natural voice prepares ahead. */
+export function sentencesOf(kind: Kind, ref: string, lang: Lang): string[] {
+  if (kind === "guided") return (GUIDED.find((g) => g.id === ref)?.steps ?? []).map(([, en, fr]) => (lang === "fr" ? fr : en));
+  if (kind === "breathe") return [...new Set((Object.keys(STEP_WORDS) as BreathStep[]).filter((k) => k !== "rest").map((k) => STEP_WORDS[k][lang]))];
+  return [];
+}
 
 function say(text: string, lang: Lang) {
-  if (!synth || !useMeditation.getState().voice) return;
+  if (!useMeditation.getState().voice) return;
+  const natural = speakerFor(lang);
+  if (natural && sayNatural(natural, text, Math.min(1, useMeditation.getState().volume + 0.45))) return;
+  if (!synth) return;
   const u = new SpeechSynthesisUtterance(text);
   const code = lang === "fr" ? "fr" : "en";
   // A calm voice: the system's best in that language (natural / online ones first).

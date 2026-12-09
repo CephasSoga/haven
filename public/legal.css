@@ -1,0 +1,56 @@
+/* Haven's privacy policy and terms: plain pages that load nothing from anyone else. */
+:root {
+  --canvas: #f6f5f1;
+  --surface: #ffffff;
+  --line: #e7e4dc;
+  --ink: #1b1a17;
+  --muted: #6d6a62;
+  --faint: #a29e93;
+  --fill: #fff1b8;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0d0e11;
+    --surface: #15171b;
+    --line: #24272d;
+    --ink: #f1efe9;
+    --muted: #9a978f;
+    --faint: #64625c;
+    --fill: #4a3f12;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 16px/1.65 "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+header, main, footer { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+header { display: flex; align-items: center; gap: 10px; padding-top: 24px; padding-bottom: 8px; }
+header a { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-weight: 600; }
+header img { width: 24px; height: 24px; border-radius: 6px; }
+header nav { margin-left: auto; display: flex; gap: 16px; font-size: 14px; }
+header nav a { font-weight: 400; color: var(--muted); }
+header nav a[aria-current="page"] { color: var(--ink); }
+h1 { font-family: "Instrument Serif", ui-serif, Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1.1; margin: 40px 0 8px; }
+h2 { font-size: 19px; margin: 40px 0 8px; }
+h3 { font-size: 16px; margin: 24px 0 4px; }
+p, li { color: var(--ink); }
+.updated { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+.summary { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 8px 20px; }
+.summary h2 { margin-top: 16px; }
+ul { padding-left: 20px; }
+li { margin: 4px 0; }
+a { color: inherit; text-underline-offset: 2px; }
+.table { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 500; }
+/* Details still to be filled in before publishing. */
+.fill { background: var(--fill); border-radius: 4px; padding: 0 4px; }
+footer { color: var(--faint); font-size: 13px; padding-top: 32px; padding-bottom: 48px; border-top: 1px solid var(--line); margin-top: 48px; }
+@media (max-width: 480px) { h1 { font-size: 36px; } }

@@ -24,9 +24,62 @@ export type CalendarEvent = {
   days?: number[];
   /** yyyy-MM-dd — for repeating events, the last day it can happen; absent: no end */
   until?: string;
+  /** Repeating events: days taken out of the series (that day was moved or deleted on its own) */
+  skip?: string[];
+  /** A day of a repeating event changed on its own: the series it came from */
+  seriesId?: string;
+  /** A work session: time set aside for tasks. The planner puts tasks inside it, and its time is counted once. */
+  forTasks?: boolean;
 };
 
-export type EventDraft = Omit<CalendarEvent, "id"> & { id?: string };
+/** `occurrence`: the day of a repeating event it was opened from (never stored). */
+export type EventDraft = Omit<CalendarEvent, "id"> & { id?: string; occurrence?: string };
+
+/** Which days a change to a repeating event applies to. */
+export type Scope = "this" | "following" | "all";
+
+export const isRepeating = (e: Pick<CalendarEvent, "repeat">) => !!e.repeat && e.repeat !== "none";
+const dayBefore = (key: string) => dayKey(addDays(parseDay(key), -1));
+const stored = (d: EventDraft, id: string): CalendarEvent => {
+  const { occurrence: _, ...e } = d;
+  return { ...e, id };
+};
+
+/** The draft for editing an event opened on a given day: a repeating one opens on that day. */
+export function draftOf(events: CalendarEvent[], id: string, day?: string): EventDraft | null {
+  const e = events.find((x) => x.id === id);
+  if (!e) return null;
+  return isRepeating(e) && day ? { ...e, date: day, occurrence: day } : { ...e };
+}
+
+/** Saves an event; for a day of a repeating event, only that day, that day and the ones after, or the whole series. */
+export function saveInSeries(events: CalendarEvent[], draft: EventDraft, scope: Scope): CalendarEvent[] {
+  const master = draft.id ? events.find((e) => e.id === draft.id) : undefined;
+  const at = draft.occurrence;
+  if (!master) return [...events, stored(draft, draft.id ?? uid())];
+  if (!at || !isRepeating(master) || scope === "all" || (scope === "following" && at <= master.date))
+    return events.map((e) => (e.id === master.id ? stored(draft, master.id) : e));
+  if (scope === "this") {
+    const one = { ...stored(draft, uid()), repeat: "none" as const, days: undefined, until: undefined, skip: undefined, seriesId: master.id };
+    return [...events.map((e) => (e.id === master.id ? { ...master, skip: [...(master.skip ?? []), at] } : e)), one];
+  }
+  // This day and the ones after: the series ends the day before, and a new one starts here.
+  const head = { ...master, until: dayBefore(at), skip: master.skip?.filter((d) => d < at) };
+  const rest = { ...stored(draft, uid()), skip: draft.skip?.filter((d) => d >= at), seriesId: undefined };
+  return [...events.map((e) => (e.id === master.id ? head : e)), rest];
+}
+
+/** Deletes an event; for a day of a repeating event, only that day, that day and the ones after, or the whole series. */
+export function removeInSeries(events: CalendarEvent[], id: string, at: string | undefined, scope: Scope): CalendarEvent[] {
+  const master = events.find((e) => e.id === id);
+  if (!master) return events;
+  if (!at || !isRepeating(master) || scope === "all" || (scope === "following" && at <= master.date))
+    return events.filter((e) => e.id !== id && e.seriesId !== id);
+  if (scope === "this") return events.map((e) => (e.id === id ? { ...master, skip: [...(master.skip ?? []), at] } : e));
+  return events
+    .filter((e) => !(e.seriesId === id && e.date >= at))
+    .map((e) => (e.id === id ? { ...master, until: dayBefore(at), skip: master.skip?.filter((d) => d < at) } : e));
+}
 
 /* ---------- Tasks: flexible work the planner places for you ---------- */
 
@@ -197,6 +250,8 @@ export type PlannerPrefs = {
   buffer: number;
   /** How many days ahead the planner looks */
   horizon: number;
+  /** false: tasks stay off the calendar until you place them yourself. Absent: Haven plans them. */
+  autoPlan?: boolean;
 };
 
 const weekdays = (start: string, end: string, weekend: Hours = { on: false, start, end }): WeekHours =>
@@ -217,8 +272,9 @@ type CalendarState = {
   projects: Project[];
   templates: ProjectTemplate[];
   prefs: PlannerPrefs;
-  save: (draft: EventDraft) => void;
-  remove: (id: string) => void;
+  /** `scope` matters only for a day of a repeating event (a draft with `occurrence`) */
+  save: (draft: EventDraft, scope?: Scope) => void;
+  remove: (id: string, occurrence?: string, scope?: Scope) => void;
   saveTask: (draft: TaskDraft) => string;
   removeTask: (id: string) => void;
   /** `slots` is where the task sat when you finished it, kept as a record on the calendar */
@@ -242,14 +298,8 @@ export const useCalendar = create<CalendarState>()(
       projects: [],
       templates: [],
       prefs: DEFAULT_PREFS,
-      save: (draft) =>
-        set((s) => {
-          if (draft.id) {
-            return { events: s.events.map((e) => (e.id === draft.id ? ({ ...draft, id: draft.id } as CalendarEvent) : e)) };
-          }
-          return { events: [...s.events, { ...draft, id: uid() }] };
-        }),
-      remove: (id) => set((s) => ({ events: s.events.filter((e) => e.id !== id) })),
+      save: (draft, scope = "all") => set((s) => ({ events: saveInSeries(s.events, draft, scope) })),
+      remove: (id, occurrence, scope = "all") => set((s) => ({ events: removeInSeries(s.events, id, occurrence, scope) })),
       saveTask: (draft) => {
         const id = draft.id ?? uid();
         const task: Task = { ...draft, id, createdAt: draft.createdAt ?? Date.now() };
@@ -340,6 +390,7 @@ export const REPEAT_LABELS: Record<Repeat, string> = {
 export function occursOn(e: CalendarEvent, key: string, day: Date) {
   if (key < e.date) return false;
   if (e.until && e.repeat && e.repeat !== "none" && key > e.until) return false;
+  if (e.skip?.includes(key)) return false;
   switch (e.repeat ?? "none") {
     case "none":
       return key === e.date;

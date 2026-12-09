@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, Eye, EyeOff, Mail } from "lucide-react";
 import { Button, Field, Input, Segmented } from "@/components/ui";
+import { LegalLink } from "@/components/LegalLinks";
 import { AuthProblem, confirmSignUp, resendConfirmation, resetPassword, sendPasswordReset, signIn, signUp } from "@/lib/cloud";
 import { cn } from "@/lib/utils";
 import { strength, STRENGTH } from "@/modules/vault/crypto";
@@ -111,6 +112,19 @@ export function AuthScreen({ start = "signin", onHome }: { start?: "signin" | "s
                     <Button variant="primary" type="submit" className="mt-1 h-11" disabled={busy || !email || password.length < (step === "signup" ? 8 : 1)}>
                       {busy ? "One moment…" : step === "signin" ? "Sign in" : "Create account"}
                     </Button>
+                    {step === "signup" && (
+                      <p className="text-center text-[12px] leading-relaxed text-faint">
+                        By creating an account, you agree to the{" "}
+                        <LegalLink to="terms" className="underline underline-offset-2 hover:text-ink">
+                          terms of service
+                        </LegalLink>{" "}
+                        and the{" "}
+                        <LegalLink to="privacy" className="underline underline-offset-2 hover:text-ink">
+                          privacy policy
+                        </LegalLink>
+                        .
+                      </p>
+                    )}
                     {step === "signin" && (
                       <button type="button" onClick={() => go("forgot")} className="self-center text-[13px] font-medium text-muted hover:text-ink">
                         Forgot your password?

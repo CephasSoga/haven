@@ -3,9 +3,42 @@ import { AlertTriangle, CalendarClock, Check, Flag, Lock, Plus, RotateCcw, Trash
 import { ask } from "@/components/confirm";
 import { Button, ColorPicker, Field, Input, Modal, Segmented, Select, Switch, Textarea } from "@/components/ui";
 import { cn, swatch } from "@/lib/utils";
-import { addTaskType, formatDuration, PRIORITIES, REPEAT_LABELS, removeTaskType, TASK_TYPES, timeRange, useCalendar, useTaskTypes, type Priority, type Repeat, type TaskDraft } from "./store";
-import { dayLabel, slotsUntilNow, usePlan } from "./plan";
-import { DateField } from "@/components/pickers";
+import { addTaskType, formatDuration, fromMinutes, PRIORITIES, REPEAT_LABELS, removeTaskType, TASK_TYPES, timeRange, toMinutes, useCalendar, useTaskTypes, type Priority, type Repeat, type Slot, type TaskDraft } from "./store";
+import { dayLabel, slotsUntilNow, suggestTime, usePlan } from "./plan";
+import { DateField, TimeField } from "@/components/pickers";
+import { todayKey } from "@/lib/dates";
+
+/** Automatic planning is off: put the task on the calendar yourself, or take Haven's suggestion. */
+function PlaceIt({ taskId, duration, onPlace }: { taskId: string; duration: number; onPlace: (slot: Slot) => void }) {
+  const [date, setDate] = useState(todayKey());
+  const [start, setStart] = useState("09:00");
+  const [none, setNone] = useState(false);
+  const end = fromMinutes(Math.min(toMinutes(start) + duration, 24 * 60 - 1));
+  return (
+    <div className="flex flex-col gap-2 text-ink">
+      <div>Not on your calendar yet. When will you do it?</div>
+      <div className="flex flex-wrap items-center gap-2">
+        <DateField value={date} onChange={(v) => v && setDate(v)} aria-label="Day" className="h-9 w-40" />
+        <TimeField value={start} onChange={(v) => v && setStart(v)} aria-label="Start" className="h-9 w-28" />
+        <Button size="sm" variant="primary" type="button" onClick={() => onPlace({ date, start, end })}>
+          Put it there
+        </Button>
+        <Button
+          size="sm"
+          type="button"
+          onClick={() => {
+            const s = suggestTime(taskId);
+            setNone(!s);
+            if (s) (setDate(s.date), setStart(s.start));
+          }}
+        >
+          Suggest a time
+        </Button>
+      </div>
+      {none && <div className="text-[12px] text-muted">No free time fits it in your hours or work sessions.</div>}
+    </div>
+  );
+}
 
 const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240];
 const CHUNKS = [15, 30, 45, 60, 90];
@@ -388,6 +421,15 @@ export function TaskDialog({ draft, onClose }: { draft: TaskDraft | null; onClos
                   ))}
                   {info.slots.length > 3 && <div className="text-muted">+{info.slots.length - 3} more sessions</div>}
                 </div>
+              ) : info.status === "unplanned" ? (
+                <PlaceIt
+                  taskId={f.id}
+                  duration={f.duration}
+                  onPlace={(slot) => {
+                    lockTask(f.id!, slot);
+                    patch({ locked: slot });
+                  }}
+                />
               ) : (
                 <div>
                   {info.status === "paused"

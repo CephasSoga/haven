@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { ArrowRight, Check, Download, Globe, Lock, MonitorDown, RefreshCw, ShieldCheck, Smartphone, Sparkles, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DOWNLOADS, visitorPlatform } from "@/lib/downloads";
+import { LegalLink } from "@/components/LegalLinks";
 import { GROUPS, MODULES } from "@/modules/registry";
 
 /**
@@ -236,7 +237,13 @@ export function HomeScreen({ onStart }: { onStart: (mode: "signup" | "signin") =
             <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-5 rounded-md" /> Haven
           </span>
           <span>Your all-in-one personal life manager.</span>
-          <button onClick={() => onStart("signin")} className="ml-auto hover:text-ink">
+          <LegalLink to="privacy" className="ml-auto hover:text-ink">
+            Privacy
+          </LegalLink>
+          <LegalLink to="terms" className="hover:text-ink">
+            Terms
+          </LegalLink>
+          <button onClick={() => onStart("signin")} className="hover:text-ink">
             Sign in
           </button>
         </div>

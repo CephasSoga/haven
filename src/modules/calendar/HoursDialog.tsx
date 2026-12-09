@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
-import { Button, Field, Modal, Segmented } from "@/components/ui";
+import { Button, Field, Modal, Segmented, Switch } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/store/settings";
 import { fromMinutes, toMinutes, useCalendar, type TimeRange, type WeekHours } from "./store";
@@ -52,8 +52,17 @@ export function HoursDialog({ open, onClose }: { open: boolean; onClose: () => v
   return (
     <Modal open={open} onClose={onClose} title="Planning hours" accent="var(--cal)" footer={<><div className="flex-1" /><Button variant="primary" onClick={onClose}>Done</Button></>}>
       <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-1.5 rounded-2xl bg-sunken/60 px-4 py-3">
+          <Switch label="Plan my tasks automatically" checked={prefs.autoPlan !== false} onChange={(on) => setPrefs({ autoPlan: on })} />
+          <p className="text-[13px] text-muted">
+            {prefs.autoPlan !== false
+              ? "Haven finds a time for each task and moves it when your day changes."
+              : "Tasks stay in your list until you put them on the calendar: open a task and pick a time, or ask Haven for a suggestion."}
+          </p>
+        </div>
         <p className="text-[14px] text-muted">
-          Tasks are only placed inside these hours. Pick <em>Work hours</em> or <em>Personal time</em> on each task.
+          Tasks are placed inside these hours. Pick <em>Work hours</em> or <em>Personal time</em> on each task. If you mark events as work sessions, work tasks go
+          into those sessions instead.
         </p>
         <Segmented
           layoutId="hours-which"

@@ -138,6 +138,7 @@ export async function changePassword(password: string) {
   explain(error);
 }
 
-export async function endSession() {
-  await client().auth.signOut();
+/** Signs out. `local`: only forget the session on this device (after the account was deleted, there's none to end). */
+export async function endSession(local = false) {
+  await client().auth.signOut(local ? { scope: "local" } : undefined);
 }

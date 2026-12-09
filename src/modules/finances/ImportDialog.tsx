@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type DragEvent } from "react";
-import { AlertTriangle, ArrowLeft, Check, FileUp, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, FileUp, Plus, Sparkles, X } from "lucide-react";
 import { Button, Field, Modal, Segmented, Select, Switch } from "@/components/ui";
 import { explain, useAiReady, useAssistant } from "@/lib/ai";
 import { useMoney } from "@/lib/money";
@@ -269,18 +269,43 @@ export function ImportDialog({ open, onClose, onDone }: { open: boolean; onClose
                 </Select>
               )}
             </Field>
-            <Field label="Extra detail (optional)">
-              {(id) => (
-                <Select
-                  id={id}
-                  value={mapping.description[1] ?? -1}
-                  onChange={(e) => setMapping({ ...mapping, description: Number(e.target.value) >= 0 ? [mapping.description[0], Number(e.target.value)] : [mapping.description[0]] })}
-                >
-                  <option value={-1}>None</option>
-                  {colOptions}
-                </Select>
-              )}
-            </Field>
+            {/* Banks often split the label over several columns (merchant, city, card, reference…): add as many as needed. */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-medium text-muted">Extra details (optional)</span>
+              {mapping.description.slice(1).map((col, i) => (
+                <div key={i} className="flex items-center gap-1.5">
+                  <Select
+                    aria-label={`Extra detail ${i + 1}`}
+                    value={col}
+                    onChange={(e) => setMapping({ ...mapping, description: mapping.description.map((c, j) => (j === i + 1 ? Number(e.target.value) : c)) })}
+                  >
+                    {colOptions}
+                  </Select>
+                  <button
+                    type="button"
+                    aria-label={`Remove extra detail ${i + 1}`}
+                    onClick={() => setMapping({ ...mapping, description: mapping.description.filter((_, j) => j !== i + 1) })}
+                    className="rounded-lg p-1.5 text-faint hover:text-ink"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+              ))}
+              {(() => {
+                // The next column not used yet, to start the new detail with.
+                const used = new Set([mapping.date, mapping.amount, mapping.debit, mapping.credit, ...mapping.description]);
+                const next = (source.table.header ?? []).findIndex((_, i) => !used.has(i));
+                return next >= 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setMapping({ ...mapping, description: [...mapping.description, next] })}
+                    className="flex items-center gap-1 self-start rounded-lg py-1 text-[13px] font-medium text-fin hover:underline"
+                  >
+                    <Plus className="size-3.5" /> {mapping.description.length > 1 ? "Add another detail" : "Add a detail"}
+                  </button>
+                ) : null;
+              })()}
+            </div>
           </div>
           <div className="flex flex-col gap-3 rounded-2xl border border-line p-4">
             <Segmented

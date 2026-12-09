@@ -20,6 +20,7 @@ export function TaskPanel({
 }) {
   const tasks = useCalendar((s) => s.tasks);
   const saveTask = useCalendar((s) => s.saveTask);
+  const prefs = useCalendar((s) => s.prefs);
   const [quick, setQuick] = useState("");
   const [showDone, setShowDone] = useState(false);
   const today = todayKey();
@@ -37,6 +38,8 @@ export function TaskPanel({
   const later = open.filter((t) => !risky(t) && first(t) && first(t)!.date !== today).sort(byWhen);
   // Tasks of projects on hold: kept in view, not planned.
   const onHold = open.filter((t) => plan.byTask.get(t.id)?.status === "paused");
+  // Automatic planning is off: tasks you haven't put on the calendar yet.
+  const toPlace = open.filter((t) => plan.byTask.get(t.id)?.status === "unplanned");
   const done = tasks.filter((t) => t.done).sort((a, b) => b.done!.at - a.done!.at).slice(0, 12);
 
   const next = plan.next && tasks.find((t) => t.id === plan.next!.taskId);
@@ -88,7 +91,7 @@ export function TaskPanel({
               ? "Everything is on track"
               : "No open tasks"}
         </span>
-        <span className="text-[11px] font-normal opacity-70">Auto-planned</span>
+        <span className="text-[11px] font-normal opacity-70">{prefs.autoPlan === false ? "You place tasks" : "Auto-planned"}</span>
       </div>
 
       {/* Up next */}
@@ -126,6 +129,7 @@ export function TaskPanel({
         <Group title="Needs attention" tone="neg" tasks={attention} plan={plan} onOpen={onOpen} onToggle={onToggle} />
         <Group title="Today" tasks={todays} plan={plan} onOpen={onOpen} onToggle={onToggle} />
         <Group title="Coming up" tasks={later} plan={plan} onOpen={onOpen} onToggle={onToggle} />
+        <Group title="Not on the calendar yet" tasks={toPlace} plan={plan} onOpen={onOpen} onToggle={onToggle} />
         <Group title="On hold" tasks={onHold} plan={plan} onOpen={onOpen} onToggle={onToggle} />
         {done.length > 0 && (
           <div>
@@ -212,7 +216,9 @@ export function TaskRow({ task: t, plan, onOpen, onToggle }: { task: Task; plan:
             </Meta>
           )}
           {!t.done && !slot && (
-            <Meta className={status === "paused" ? undefined : "text-neg"}>{status === "paused" ? "Project on hold" : status === "blocked" ? "Blocked" : "No time found"}</Meta>
+            <Meta className={status === "paused" || status === "unplanned" ? undefined : "text-neg"}>
+              {status === "paused" ? "Project on hold" : status === "unplanned" ? "Not placed yet" : status === "blocked" ? "Blocked" : "No time found"}
+            </Meta>
           )}
           {project && (
             <Meta>

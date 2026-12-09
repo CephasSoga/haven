@@ -41,6 +41,13 @@ export function usePlan() {
   }, [tasks, events, prefs, now, projects]);
 }
 
+/** Where the planner would put a task if it planned it (for "Suggest a time" when automatic planning is off). */
+export function suggestTime(taskId: string): Slot | null {
+  const { tasks, events, prefs, projects } = useCalendar.getState();
+  const plan = schedule({ tasks, events, prefs: { ...prefs, autoPlan: true }, now: new Date(), projects });
+  return plan.byTask.get(taskId)?.slots[0] ?? null;
+}
+
 /** Something drawn on the calendar: an event occurrence, a slice of a task, or a bill or subscription payment. */
 export type Block = {
   key: string;
@@ -53,6 +60,8 @@ export type Block = {
   color: string;
   location?: string;
   repeats?: boolean;
+  /** A work session: drawn behind the tasks placed inside it */
+  session?: boolean;
   priority?: Priority;
   status?: TaskStatus;
   done?: boolean;
@@ -84,6 +93,7 @@ export function eventBlock(e: CalendarEvent): Block {
     color: e.color,
     location: e.location,
     repeats: !!e.repeat && e.repeat !== "none",
+    session: !!e.forTasks,
   };
 }
 

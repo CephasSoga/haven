@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Haven</title>
+<meta name="description" content="What Haven, the all-in-one personal life manager, does with your information.">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="legal.css">
+</head>
+<body>
+<header>
+  <a href="./"><img src="favicon.svg" alt=""> Haven</a>
+  <nav><a href="privacy.html" aria-current="page">Privacy</a><a href="terms.html">Terms</a></nav>
+</header>
+<main>
+<h1>Privacy policy</h1>
+<p class="updated">Last updated 4 December 2026</p>
+
+<div class="summary">
+<h2>The short version</h2>
+<ul>
+  <li>You can use Haven without an account. Then everything stays on your device.</li>
+  <li>With an account, your data is synced through our servers so it reaches your other devices. Your vault and your decisions are encrypted with your master password before they leave the device, so we can't read them.</li>
+  <li>When you use Haven AI, the text (or audio) you ask about goes through our server to an AI provider to get the answer. We don't keep it.</li>
+  <li>No ads, no analytics, no tracking, and we never sell your data.</li>
+  <li>You can download a copy of your data, or delete your account and everything in it, at any time from Settings.</li>
+</ul>
+</div>
+
+<h2>1. Who we are</h2>
+<p>Haven (the apps for Windows and Android, and the web app) is provided by <span class="fill">[Operator's legal name]</span>, <span class="fill">[postal address]</span> ("we", "us"). We are responsible for your personal data as described here. Contact us at <span class="fill">[contact email]</span> about anything in this policy.</p>
+
+<h2>2. What stays on your device</h2>
+<p>Haven keeps everything you create on the device you use: in the app's own storage on Windows and Android, and in the browser's storage for the web app. This includes some things that never leave it, even with an account:</p>
+<ul>
+  <li>API keys you add for your own AI provider,</li>
+  <li>your sign-in session and display preferences,</li>
+  <li>a few tools' data that isn't synced (for example drawings and projects), and recordings or downloads kept for offline use.</li>
+</ul>
+<p>The web app uses the browser's storage only so that it works. It sets no tracking or advertising cookies.</p>
+
+<h2>3. Your account and sync</h2>
+<p>An account is optional. When you create one we receive:</p>
+<ul>
+  <li><strong>Account details:</strong> your email address, the name you give, and your password (stored only as a secure hash by our sign-in provider).</li>
+  <li><strong>Your synced data:</strong> what you keep in Haven's tools (for example your calendar, finances, notes, library, feeds, meetings and their transcripts, subscriptions, focus and meditation history, podcasts, audiobooks and learning), plus the name of the device that last changed it. Book files you add to the Library are kept in private storage that only your account can open.</li>
+  <li><strong>Encrypted data:</strong> your vault and your decisions are encrypted on your device with a key made from your master password (AES-GCM, with PBKDF2). We store them as they arrive and cannot read them. If you forget your master password, we cannot recover them.</li>
+</ul>
+<p>Synced data other than the vault and decisions is protected in transit and at rest and by access rules that let only your account read it, but it is not end-to-end encrypted. We don't look at it, except when you ask us for help with it or the law requires it.</p>
+
+<h2>4. Haven AI</h2>
+<p>Haven AI answers questions, writes meeting notes and summaries, explains passages you select while reading, and more. When you use it:</p>
+<ul>
+  <li>The request (the text needed for the task, such as your question, the note, the meeting transcript or the selected passage) is sent from your device to our server and from there to an AI provider: Anthropic by default; OpenAI or Groq may also be used.</li>
+  <li>For meeting transcription with Haven's server, short pieces of the meeting's audio are sent the same way to Groq (or OpenAI) to be turned into text.</li>
+  <li>Our server does not keep the content of requests, answers or audio. It records how much you used (the cost of each request, the number of requests and the seconds of audio) for each month, to apply your plan's allowance.</li>
+  <li>Under their business terms, these providers do not use this data to train their models, and keep it only for a limited time (for example to detect abuse).</li>
+</ul>
+<p>Don't send Haven AI anything you don't want processed this way. AI is used only when you ask for it, or when you turn on a feature that uses it (such as a morning summary).</p>
+
+<h3>Your own API key</h3>
+<p>If you add your own key for Anthropic, OpenAI or Groq, AI requests go straight from your device to that provider, not through us, and that provider's own terms and privacy policy apply. Your key stays on your device.</p>
+
+<h3>Speech on your device and in the browser</h3>
+<ul>
+  <li><strong>On-device transcription</strong> downloads a speech model once (from Hugging Face). After that the audio never leaves your device.</li>
+  <li><strong>The browser's own speech recognition</strong> (in Chrome and Edge, used by the web app) sends the audio to Google or Microsoft to be transcribed, under their policies. Haven tells you when this applies.</li>
+</ul>
+
+<h2>5. Payments</h2>
+<p>Haven Plus is sold through Stripe. Stripe collects your card details and billing information; we never see your full card number. We receive and keep your Stripe customer reference, your plan, its status and when it renews. Stripe processes payments under its own <a href="https://stripe.com/privacy">privacy policy</a>.</p>
+
+<h2>6. Feeds, catalogues and searches</h2>
+<p>Many of Haven's tools fetch public information you ask for: news and podcast feeds, calendar subscriptions, and searches in public catalogues (such as Apple's podcast directory, the Internet Archive, LibriVox, MusicBrainz, Deezer, MIT Learn, OpenStax and Bing News, or The Movie Database with your own key). The Windows and Android apps contact these services directly, so they see your IP address and what you searched for or subscribed to. In the web app, feeds are fetched through our server instead, because browsers can't read most feeds directly; our server sees the feed's address but doesn't keep it.</p>
+<p>Links that open other services (for example a streaming service's search) take you to that service, under its own policy.</p>
+
+<h2>7. Downloads and updates</h2>
+<p>The apps are downloaded from GitHub, and the Windows app checks GitHub for updates. The web app is hosted on GitHub Pages. GitHub receives your IP address and browser details when this happens, under its own privacy statement.</p>
+
+<h2>8. Technical logs</h2>
+<p>Our hosting providers keep short-lived technical logs (IP address, time, the address requested and error messages) to run the service, keep it secure and fix problems. We don't use them to profile you.</p>
+
+<h2>9. Who processes your data for us</h2>
+<div class="table">
+<table>
+  <tr><th>Provider</th><th>What for</th></tr>
+  <tr><td>Supabase</td><td>Accounts and sign-in, the database for sync, file storage and our server functions</td></tr>
+  <tr><td>Anthropic, OpenAI, Groq</td><td>Answering Haven AI requests and transcribing audio, when you use them</td></tr>
+  <tr><td>Stripe</td><td>Payments for Haven Plus</td></tr>
+  <tr><td>GitHub</td><td>Downloads, updates and hosting the web app</td></tr>
+  <tr><td><span class="fill">[email service]</span></td><td>Sending account emails (confirmation, password reset)</td></tr>
+</table>
+</div>
+<p>They may only use your data to provide their service to us. We don't sell or rent your data, share it for advertising, or give it to anyone else, unless the law requires it or Haven is transferred to a new owner (who would then be bound by this policy).</p>
+
+<h2>10. Transfers outside your country</h2>
+<p>These providers may process data in the United States and other countries. Where data protection law requires it, transfers rely on safeguards such as the European Commission's standard contractual clauses or an adequacy decision.</p>
+
+<h2>11. Why we may use your data (EEA and UK)</h2>
+<ul>
+  <li><strong>To provide the service you asked for</strong> (performing our contract with you): your account, sync, Haven AI, Haven Plus.</li>
+  <li><strong>Legitimate interests:</strong> keeping the service secure, preventing abuse of the AI allowances and fixing problems.</li>
+  <li><strong>Legal obligations:</strong> keeping payment records for tax and accounting.</li>
+  <li><strong>Consent</strong>, where we ask for it, for example before optional features that send data to a provider. You can withdraw it at any time.</li>
+</ul>
+
+<h2>12. How long we keep it</h2>
+<ul>
+  <li>Synced data and book files: until you delete them, or your account.</li>
+  <li>AI requests, answers and audio: not kept by us. AI providers keep them only for the limited period set by their terms.</li>
+  <li>Monthly usage figures: for as long as you have an account.</li>
+  <li>Payment records: for as long as tax and accounting law requires (often 6 to 10 years).</li>
+  <li>Technical logs: a few days to a few weeks.</li>
+</ul>
+
+<h2>13. Your rights</h2>
+<p>Depending on where you live, you can ask to see, correct, export or delete your personal data, to restrict or object to how we use it, and to withdraw consent. To do so:</p>
+<ul>
+  <li><strong>Export:</strong> Settings → Your data → Back up downloads a copy of your Haven data (the vault stays encrypted; book files aren't included).</li>
+  <li><strong>Delete your data:</strong> delete items in the app, or use Settings → Your data → Erase everything, which also deletes it from your account.</li>
+  <li><strong>Delete your account:</strong> in the app or the web app (<a href="./#/settings">Settings</a> → Account → Delete account), after typing your password again. Your account, synced data, book files and usage figures are erased straight away, and Haven Plus ends with no further charges. Payment records that we and Stripe must keep by law are kept separately. If you can't sign in, email <span class="fill">[contact email]</span> from your account's address and we'll delete it within 30 days.</li>
+  <li><strong>Anything else:</strong> email <span class="fill">[contact email]</span>. We answer within one month.</li>
+</ul>
+<p>If you're unhappy with how we handle your data, you can complain to your local data protection authority.</p>
+
+<h2>14. Children</h2>
+<p>Haven isn't meant for children. You must be at least 13 to create an account, or older where your country's law requires (up to 16 in parts of the EU).</p>
+
+<h2>15. Changes</h2>
+<p>If we change this policy, we'll update the date at the top. If a change matters, we'll also tell you in the app or by email before it applies.</p>
+</main>
+<footer>Haven · <a href="terms.html">Terms of service</a> · <span class="fill">[contact email]</span></footer>
+</body>
+</html>

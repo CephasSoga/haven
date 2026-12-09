@@ -11,7 +11,7 @@ import { swatch } from "@/lib/utils";
 import { useSettings } from "@/store/settings";
 import { DayAgenda } from "@/modules/calendar/DayAgenda";
 import { EventDialog } from "@/modules/calendar/EventDialog";
-import { expandEvents, timeRange, toMinutes, useCalendar, type EventDraft, type TaskDraft } from "@/modules/calendar/store";
+import { draftOf, expandEvents, timeRange, toMinutes, useCalendar, type EventDraft, type TaskDraft } from "@/modules/calendar/store";
 import { buildBlocks, slotsUntilNow, useNow, usePlan, type Block } from "@/modules/calendar/plan";
 import { TaskDialog, newTaskDraft } from "@/modules/calendar/TaskDialog";
 import { TransactionDialog, type TxDraft } from "@/modules/finances/TransactionDialog";
@@ -93,12 +93,12 @@ export function TodayPage() {
   const isEmpty = events.length === 0 && tasks.length === 0 && fin.transactions.length === 0 && notes.length === 0;
   const pinnedNotes = [...notes].sort(compareNotes).filter((n) => n.pinned).slice(0, 3);
   const shownNotes = lockedNotes ? [] : pinnedNotes.length ? pinnedNotes : [...notes].sort(compareNotes).slice(0, 3);
-  const openEvent = (id: string) => {
-    const e = events.find((x) => x.id === id);
-    if (e) setEventDraft({ ...e });
+  const openEvent = (id: string, day?: string) => {
+    const d = draftOf(events, id, day);
+    if (d) setEventDraft(d);
   };
   const openBlock = (b: Block) => {
-    if (b.kind === "event") return openEvent(b.id);
+    if (b.kind === "event") return openEvent(b.id, b.date);
     const t = tasks.find((x) => x.id === b.id);
     if (t) setTaskDraft({ ...t });
   };
@@ -250,7 +250,7 @@ export function TodayPage() {
                 const d = parseDay(e.date);
                 return (
                   <li key={e.id + e.date}>
-                    <button onClick={() => openEvent(e.id)} className="flex w-full items-center gap-4 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-sunken">
+                    <button onClick={() => openEvent(e.id, e.date)} className="flex w-full items-center gap-4 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-sunken">
                       <div className="flex w-11 shrink-0 flex-col items-center rounded-xl border border-line py-1">
                         <span className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: swatch(e.color).fg }}>
                           {format(d, "EEE")}

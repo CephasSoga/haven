@@ -6,6 +6,7 @@ import { sampleEvents, sampleFinances, sampleNotes, sampleTasks } from "@/lib/sa
 import { THEMES, useSettings, type Theme } from "@/store/settings";
 import { cn } from "@/lib/utils";
 import { LockedSection, PrivacyLockSection } from "@/components/PrivacyLock";
+import { LegalLink } from "@/components/LegalLinks";
 import { useCalendar } from "@/modules/calendar/store";
 import { DEFAULT_ACCOUNTS, DEFAULT_CATEGORIES, useFinance } from "@/modules/finances/store";
 import { fromPages, useNotes } from "@/modules/notes/store";
@@ -24,12 +25,12 @@ import { usePodcasts } from "@/modules/podcasts/store";
 import { useShelf } from "@/modules/audiobooks/store";
 import { useLearning } from "@/modules/learning/store";
 import { AI_PROVIDERS, explain, OWN_KEY_PROVIDERS, testConnection, useAi, type OwnKeyProvider } from "@/lib/ai";
-import { openBilling, refreshPlan, resetDay, usePlan } from "@/lib/plan";
+import { callFunction, openBilling, refreshPlan, resetDay, usePlan } from "@/lib/plan";
 import { useSearchParams } from "react-router";
-import { AuthProblem, changePassword, cloudEnabled, endSession, useAuth } from "@/lib/cloud";
+import { AuthProblem, changePassword, cloudEnabled, endSession, signIn, useAuth } from "@/lib/cloud";
 import { signOutAndClear, syncNow, useSync } from "@/lib/sync";
 import { formatDistanceToNowStrict } from "date-fns";
-import { BellRing, CloudCheck, CloudOff, LogOut, Mic, RefreshCw } from "lucide-react";
+import { BellRing, CloudCheck, CloudOff, LogOut, Mic, RefreshCw, Trash2 } from "lucide-react";
 import { STT_PROVIDERS, testStt, useStt, type SttProvider } from "@/modules/meetings/stt";
 import { useEffect } from "react";
 import { askNotificationPermission, notificationPermission, notify, type Permission } from "@/lib/notify";
@@ -660,7 +661,64 @@ function AccountSection() {
           <LogOut className="size-4" /> Sign out
         </Button>
       </Row>
+      <DeleteAccountRow email={account.email} />
     </Section>
+  );
+}
+
+/** Deleting the account for good: ends Haven Plus, then erases the account and everything in it, on the server and here. */
+function DeleteAccountRow({ email }: { email: string }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const hint = "Erases your account and everything in it, from Haven's server and this device. Haven Plus ends at once. This can't be undone.";
+  if (!open)
+    return (
+      <Row title="Delete account" hint={hint}>
+        <Button variant="danger" onClick={() => setOpen(true)}>
+          <Trash2 className="size-4" /> Delete account…
+        </Button>
+      </Row>
+    );
+  return (
+    <div className="flex flex-col gap-3 border-t border-line px-6 py-5">
+      <div className="font-medium text-neg">Delete your account?</div>
+      <ul className="list-disc pl-5 text-[13px] leading-relaxed text-muted">
+        <li>Your calendar, finances, notes, vault, library, meetings and everything else in your account are erased, along with your book files.</li>
+        <li>If you have Haven Plus, it ends now and you won't be charged again.</li>
+        <li>Haven is also cleared from this device. Other devices lose access to the account; to clear them too, use Erase everything there.</li>
+        <li>To keep a copy, download a backup first (Your data → Back up).</li>
+      </ul>
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setProblem(null);
+          try {
+            // Typing the password again proves it's really you, not someone at an unlocked device.
+            await signIn(email, password);
+            const res = await callFunction("account", { json: { action: "delete" } });
+            const out = (await res.json().catch(() => ({}))) as { deleted?: boolean; message?: string };
+            if (!res.ok || !out.deleted) throw new Error(out.message ?? `Haven's server had a problem (${res.status}). Nothing was deleted.`);
+            await signOutAndClear(() => endSession(true).catch(() => {}), { save: false });
+          } catch (err) {
+            setProblem(err instanceof AuthProblem ? "That password isn't right." : err instanceof Error ? err.message : String(err));
+            setBusy(false);
+          }
+        }}
+      >
+        <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Your password" autoComplete="current-password" aria-label="Your password" className="sm:w-60" autoFocus />
+        <Button type="submit" variant="danger" disabled={!password || busy}>
+          {busy ? "Deleting…" : "Delete my account"}
+        </Button>
+        <Button type="button" variant="ghost" disabled={busy} onClick={() => (setOpen(false), setPassword(""), setProblem(null))}>
+          Cancel
+        </Button>
+      </form>
+      {problem && <div className="text-[13px] text-neg">{problem}</div>}
+    </div>
   );
 }
 
@@ -817,6 +875,16 @@ function AboutSection() {
             Download the apps
           </a>
         )}
+      </Row>
+      <Row title="Privacy and terms" hint="What Haven does with your data, and the terms for Haven and Haven Plus">
+        <div className="flex gap-4 text-[13px] font-medium text-cal">
+          <LegalLink to="privacy" className="hover:underline">
+            Privacy policy
+          </LegalLink>
+          <LegalLink to="terms" className="hover:underline">
+            Terms of service
+          </LegalLink>
+        </div>
       </Row>
     </Section>
   );

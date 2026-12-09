@@ -227,7 +227,9 @@ export async function startSync(acc: Account) {
     useSync.setState({ phase: "idle", lastSync: Date.now() });
   } catch (e) {
     if (mine !== run) return;
-    useSync.setState({ phase: navigator.onLine ? "error" : "offline", message: e instanceof Error ? e.message : String(e) });
+    // Supabase reports some failures as plain objects with a message, not Errors.
+    const message = e instanceof Error ? e.message : e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e);
+    useSync.setState({ phase: navigator.onLine ? "error" : "offline", message });
   }
 
   // Watch local changes. Stores tell their listeners before they save, so look once the save is done.
@@ -287,8 +289,9 @@ export function stopSync() {
 }
 
 /** Signing out: save what's pending, then remove this account's data from the device. */
-export async function signOutAndClear(endSession: () => Promise<void>) {
-  await flush().catch(() => {});
+/** Signs out and removes Haven's data from this device. `save: false` skips sending pending changes (the account is gone). */
+export async function signOutAndClear(endSession: () => Promise<void>, { save = true } = {}) {
+  if (save) await flush().catch(() => {});
   stopSync();
   for (const k of [...KEYS, META_KEY]) localStorage.removeItem(k);
   await clearFiles().catch(() => {});
