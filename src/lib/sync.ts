@@ -21,6 +21,7 @@ import { useShelf } from "@/modules/audiobooks/store";
 import { useLearning } from "@/modules/learning/store";
 import { readVaultFile, useVault, type VaultFile } from "@/modules/vault/store";
 import { readDecisionsFile, useDecisions, type DecisionsFile } from "@/modules/decisions/store";
+import { useLockDevices } from "@/lib/lockDevices";
 
 /**
  * Keeps this device and your account in step.
@@ -51,6 +52,8 @@ const STORES: Record<string, PersistedStore> = {
   "haven:podcasts": usePodcasts,
   "haven:audiobook-shelf": useShelf,
   "haven:learning": useLearning,
+  // Which of your devices have a privacy lock, and what each locks (never the PIN): so a new device can suggest one.
+  "haven:locks": useLockDevices,
 };
 const VAULT = "haven:vault";
 /** Decisions travel like the vault: encrypted, and re-opened (or re-locked) when another device changes them. */
@@ -60,12 +63,20 @@ const KEYS = [...Object.keys(STORES), VAULT, DECISIONS];
 const META_KEY = "haven:sync";
 const DEVICE_KEY = "haven:device";
 
-type Meta = { userId?: string; docs: Record<string, { localAt: number; cloudAt: number }> };
+/** completedAt: when this device last finished syncing with the account (absent: never, it's new here). */
+type Meta = { userId?: string; completedAt?: number; docs: Record<string, { localAt: number; cloudAt: number }> };
 
-export type SyncState = { phase: "idle" | "syncing" | "offline" | "error"; lastSync: number | null; message?: string };
-export const useSync = create<SyncState>()(() => ({ phase: "idle", lastSync: null }));
+/** deviceSynced: has this device synced with the signed-in account at least once? (null: not known yet) */
+export type SyncState = { phase: "idle" | "syncing" | "offline" | "error"; lastSync: number | null; message?: string; deviceSynced: boolean | null };
+export const useSync = create<SyncState>()(() => ({ phase: "idle", lastSync: null, deviceSynced: null }));
 
-function device() {
+/** Records that this device is in step with the account (once is enough to stop counting as new). */
+function markSynced() {
+  writeMeta({ ...readMeta(), completedAt: Date.now() });
+  useSync.setState({ deviceSynced: true });
+}
+
+export function device() {
   let id = localStorage.getItem(DEVICE_KEY);
   if (!id) localStorage.setItem(DEVICE_KEY, (id = crypto.randomUUID()));
   return id;
@@ -190,7 +201,10 @@ export async function startSync(acc: Account) {
   stopSync();
   const mine = ++run;
   account = acc;
-  useSync.setState({ phase: "syncing" });
+  const known = readMeta();
+  // Devices that synced before this was recorded have their documents listed: they count as synced.
+  const before = known.userId === acc.id && (!!known.completedAt || Object.keys(known.docs).length > 0);
+  useSync.setState({ phase: "syncing", deviceSynced: before });
   for (const k of KEYS) lastRaw[k] = localStorage.getItem(k);
 
   try {
@@ -225,6 +239,7 @@ export async function startSync(acc: Account) {
     await flush();
     if (mine !== run) return;
     useSync.setState({ phase: "idle", lastSync: Date.now() });
+    markSynced();
   } catch (e) {
     if (mine !== run) return;
     // Supabase reports some failures as plain objects with a message, not Errors.
@@ -275,7 +290,8 @@ async function catchUp() {
   }
 }
 
-export const syncNow = catchUp;
+/** "Sync now": a device that hasn't synced yet starts over (asking which data to keep, if needed); others catch up. */
+export const syncNow = () => (useSync.getState().deviceSynced === false && account ? startSync(account) : catchUp());
 
 export function stopSync() {
   run++;

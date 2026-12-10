@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { Lock, LockOpen, ShieldCheck } from "lucide-react";
 import { Button, Card, Field, Input, Modal, Segmented, Select } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,18 @@ export function PrivacyLockSection() {
   const autoLock = useLockConfig((s) => s.config?.autoLock ?? 5);
   const [setup, setSetup] = useState<"new" | "change" | null>(null);
   const [unlocking, setUnlocking] = useState(false);
+  // From "Set up the privacy lock on this device": open the setup with the modules your other device locks.
+  const [params, setParams] = useSearchParams();
+  const [suggested, setSuggested] = useState<string[] | undefined>();
+  useEffect(() => {
+    const wanted = params.get("lock");
+    if (wanted === null) return;
+    if (!configured) {
+      setSuggested(wanted.split(",").filter((id) => MODULES.some((m) => m.id === id)));
+      setSetup("new");
+    }
+    setParams((p) => (p.delete("lock"), p), { replace: true });
+  }, [params, configured, setParams]);
   const [turningOff, setTurningOff] = useState(false);
 
   return (
@@ -85,7 +98,7 @@ export function PrivacyLockSection() {
         )}
       </Card>
 
-      <SetupDialog mode={setup} onClose={() => setSetup(null)} />
+      <SetupDialog mode={setup} suggested={suggested} onClose={() => setSetup(null)} />
       <Modal open={unlocking} onClose={() => setUnlocking(false)} title="Unlock" size="sm">
         <LockScreen what="Haven" compact onOpen={() => setUnlocking(false)} />
       </Modal>
@@ -126,13 +139,17 @@ function ModulePicker({ value, onChange }: { value: string[]; onChange: (v: stri
 }
 
 /** Setting up the lock, or changing its PIN (the current one first). */
-function SetupDialog({ mode, onClose }: { mode: "new" | "change" | null; onClose: () => void }) {
+function SetupDialog({ mode, suggested, onClose }: { mode: "new" | "change" | null; suggested?: string[]; onClose: () => void }) {
   const current = useLockConfig((s) => s.config);
   const [kind, setKind] = useState<LockKind>("pin");
   const [secret, setSecret] = useState("");
   const [again, setAgain] = useState("");
   const [old, setOld] = useState("");
   const [modules, setModules] = useState<string[]>(["finances", "subscriptions"]);
+  // The modules your other device locks, when it's set up from that suggestion.
+  useEffect(() => {
+    if (mode === "new" && suggested?.length) setModules(suggested);
+  }, [mode, suggested]);
   const [autoLock, setAutoLock] = useState(5);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

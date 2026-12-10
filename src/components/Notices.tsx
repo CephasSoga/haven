@@ -3,6 +3,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, CloudOff, Info, X } from "lucide-react";
 import { dismissNotice, showNotice, useNotices, type Notice } from "@/lib/notices";
 import { syncNow, useSync } from "@/lib/sync";
+import { useAuth } from "@/lib/cloud";
+import { useLockConfig } from "@/lib/lock";
+import { otherLocks, useLockDevices, useLockDevicesNote } from "@/lib/lockDevices";
+import { MODULES } from "@/modules/registry";
 import { cn } from "@/lib/utils";
 
 const TONES: Record<Notice["tone"], { icon: typeof Info; tint: string }> = {
@@ -17,7 +21,8 @@ function useSyncNotices() {
     () =>
       useSync.subscribe((s, prev) => {
         if (s.phase === prev.phase) return;
-        if (s.phase === "error")
+        // A device that has never synced gets its own warning (below) instead.
+        if (s.phase === "error" && s.deviceSynced !== false)
           showNotice({
             id: "sync",
             tone: "warning",
@@ -32,8 +37,79 @@ function useSyncNotices() {
   );
 }
 
+/** Lock suggestions you've already seen (or set aside) on this device, so they don't come back. */
+const SEEN = "haven:lock-hint-seen";
+const seenHint = (key: string) => {
+  try {
+    return localStorage.getItem(SEEN) === key;
+  } catch {
+    return false;
+  }
+};
+const setAsideHint = (key: string) => {
+  try {
+    localStorage.setItem(SEEN, key);
+  } catch {
+    /* only a convenience */
+  }
+};
+const listOf = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/**
+ * On a device that's new to your account: first, that it hasn't synced yet (your data from your other devices isn't
+ * here); then, once it has, that your other devices lock some modules with a PIN and this one doesn't (each device
+ * has its own lock).
+ */
+function useNewDeviceNotice() {
+  const signedIn = useAuth((s) => s.status === "signed-in");
+  const deviceSynced = useSync((s) => s.deviceSynced);
+  const phase = useSync((s) => s.phase);
+  const message = useSync((s) => s.message);
+  const hasLock = useLockConfig((s) => !!s.config);
+  const devices = useLockDevices((s) => s.devices);
+  useLockDevicesNote(signedIn && deviceSynced === true);
+
+  useEffect(() => {
+    if (!signedIn || deviceSynced === null) return dismissNotice("new-device");
+    if (deviceSynced === false) {
+      // The first sync usually takes a few seconds (and may ask which data to keep): warn only if it doesn't finish.
+      if (phase === "syncing") return;
+      showNotice({
+        id: "new-device",
+        tone: "warning",
+        sticky: true,
+        title: "This device isn't synced yet",
+        body: `Your data from your other devices isn't here yet, and what you do here stays on this device until it syncs.${phase === "offline" ? " You're offline." : message ? ` (${message})` : ""}`,
+        action: { label: "Sync now", run: () => void syncNow() },
+      });
+      return;
+    }
+    const others = hasLock ? [] : otherLocks(devices);
+    const key = others.map((o) => `${o.label}:${o.modules.join("+")}`).join("|");
+    if (!others.length || seenHint(key)) return dismissNotice("new-device");
+    const latest = others[0];
+    const names = latest.modules.map((id) => MODULES.find((m) => m.id === id)?.name ?? id);
+    showNotice({
+      id: "new-device",
+      tone: "info",
+      sticky: true,
+      title: "Set up the privacy lock on this device",
+      body: `On your ${latest.label}, ${listOf(names)} ${names.length === 1 ? "is" : "are"} locked with a PIN. Each device has its own lock, so they're open here.`,
+      action: {
+        label: "Set it up",
+        run: () => {
+          setAsideHint(key);
+          location.hash = `#/settings?lock=${encodeURIComponent(latest.modules.join(","))}`;
+        },
+      },
+      onDismiss: () => setAsideHint(key),
+    });
+  }, [signedIn, deviceSynced, phase, message, hasLock, devices]);
+}
+
 export function Notices() {
   useSyncNotices();
+  useNewDeviceNotice();
   const notices = useNotices((s) => s.notices);
   return (
     <div
@@ -71,7 +147,7 @@ export function Notices() {
                   </button>
                 )}
               </div>
-              <button onClick={() => dismissNotice(n.id)} aria-label="Dismiss" className="rounded-lg p-1.5 text-faint hover:bg-sunken hover:text-ink">
+              <button onClick={() => (n.onDismiss?.(), dismissNotice(n.id))} aria-label="Dismiss" className="rounded-lg p-1.5 text-faint hover:bg-sunken hover:text-ink">
                 <X className="size-4" />
               </button>
             </motion.div>

@@ -13,6 +13,8 @@ export type Notice = {
   action?: { label: string; run: () => void };
   /** Errors stay until dismissed; the others fade after a while */
   sticky?: boolean;
+  /** When you close it yourself (not when it fades or is replaced) */
+  onDismiss?: () => void;
 };
 
 type NoticesState = { notices: Notice[] };
