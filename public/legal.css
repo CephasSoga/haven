@@ -54,3 +54,5 @@ th { color: var(--muted); font-weight: 500; }
 .fill { background: var(--fill); border-radius: 4px; padding: 0 4px; }
 footer { color: var(--faint); font-size: 13px; padding-top: 32px; padding-bottom: 48px; border-top: 1px solid var(--line); margin-top: 48px; }
 @media (max-width: 480px) { h1 { font-size: 36px; } }
+button { font: inherit; font-weight: 500; color: var(--canvas); background: var(--ink); border: 0; border-radius: 12px; padding: 10px 16px; cursor: pointer; }
+button[hidden] { display: none; }

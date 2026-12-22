@@ -43,10 +43,10 @@ export async function caller(req: Request) {
 }
 
 /** A person's plan: Plus while a subscription is active (or in its grace period), Free otherwise. */
-export async function planOf(userId: string): Promise<{ plan: Plan; status: string; source: string | null; renewsAt: string | null; customerId: string | null }> {
-  const { data } = await admin.from("plans").select("plan, status, source, renews_at, customer_id").eq("user_id", userId).maybeSingle();
+export async function planOf(userId: string): Promise<{ plan: Plan; status: string; source: string | null; renewsAt: string | null; ending: boolean; customerId: string | null }> {
+  const { data } = await admin.from("plans").select("plan, status, source, renews_at, ending, customer_id").eq("user_id", userId).maybeSingle();
   const active = data && data.plan === "plus" && ["active", "trialing", "past_due"].includes(data.status);
-  return { plan: active ? "plus" : "free", status: data?.status ?? "active", source: data?.source ?? null, renewsAt: data?.renews_at ?? null, customerId: data?.customer_id ?? null };
+  return { plan: active ? "plus" : "free", status: data?.status ?? "active", source: data?.source ?? null, renewsAt: data?.renews_at ?? null, ending: data?.ending ?? false, customerId: data?.customer_id ?? null };
 }
 
 export async function usageOf(userId: string) {

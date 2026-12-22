@@ -14,13 +14,15 @@ export type PlanInfo = {
   status: string;
   source: string | null;
   renewsAt: string | null;
+  /** Cancelled: Plus stops at renewsAt instead of renewing */
+  ending: boolean;
   /** Share of the month's AI allowance used, 0–1 */
   ai: number;
   /** Share of the month's transcription minutes used, 0–1 */
   audio: number;
   resetsAt: string;
   limits: Record<PlanName, { aiUsd: number; audioMinutes: number }>;
-  billing: { stripe: boolean; price: string | null };
+  billing: { open: boolean; price: string | null };
 };
 
 type PlanState = { info: PlanInfo | null; loading: boolean; error: string | null };
@@ -91,10 +93,9 @@ async function open(url: string) {
   } else window.open(url, "_blank", "noopener");
 }
 
-/** Opens Stripe's checkout (to subscribe) or its billing page (to change or cancel). */
+/** Opens Paddle's checkout (to subscribe) or its customer portal (to change or cancel). */
 export async function openBilling(action: "checkout" | "portal") {
-  const returnUrl = !inApp && location.protocol === "https:" ? location.href : undefined;
-  const res = await callFunction("billing", { json: { action, returnUrl } });
+  const res = await callFunction("billing", { json: { action } });
   const out = (await res.json().catch(() => ({}))) as { url?: string; error?: string; message?: string };
   if (!res.ok || !out.url) {
     if (out.error === "not_configured") throw new Error("Subscriptions aren't open yet.");

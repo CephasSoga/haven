@@ -1,10 +1,12 @@
 // The signed-in person's plan and this month's usage, for Settings and the app's AI features.
 //
-// GET → { plan, status, source, renewsAt, ai, audio, resetsAt, limits, billing: { stripe, price } }
-//   ai / audio: share of the month's allowance used (0–1). billing.stripe: whether Stripe checkout is set up.
+// GET → { plan, status, source, renewsAt, ending, ai, audio, resetsAt, limits, billing: { open, price } }
+//   ai / audio: share of the month's allowance used (0–1). ending: Plus stops at renewsAt instead of renewing.
+//   billing.open: whether Plus can be bought (billing.stripe says the same, for app versions from before Paddle).
 //
 // Secrets: PLUS_PRICE_LABEL (e.g. "$6 a month"), shown on the upgrade button.
 
+import { PADDLE_READY } from "../_shared/paddle.ts";
 import { caller, cors, json, LIMITS, planOf, resetsAt, shares, usageOf } from "../_shared/plans.ts";
 
 Deno.serve(async (req) => {
@@ -18,10 +20,11 @@ Deno.serve(async (req) => {
     status: p.status,
     source: p.source,
     renewsAt: p.renewsAt,
+    ending: p.ending,
     ai: s.ai,
     audio: s.audio,
     resetsAt: resetsAt(),
     limits: LIMITS,
-    billing: { stripe: !!Deno.env.get("STRIPE_SECRET_KEY") && !!Deno.env.get("STRIPE_PRICE_ID"), price: Deno.env.get("PLUS_PRICE_LABEL") ?? null },
+    billing: { open: PADDLE_READY, stripe: PADDLE_READY, price: Deno.env.get("PLUS_PRICE_LABEL") ?? null },
   });
 });

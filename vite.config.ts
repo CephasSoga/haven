@@ -12,6 +12,8 @@ export default defineConfig({
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
   server: { port: 5173 },
+  // The app, and the page Paddle opens its checkout on.
+  build: { rollupOptions: { input: ["index.html", "pay.html"] } },
   // The local speech model runs in a module worker and loads its own WebAssembly runtime.
   worker: { format: "es" },
   optimizeDeps: { exclude: ["@huggingface/transformers"] },

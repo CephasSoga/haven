@@ -1,69 +1,49 @@
-// Haven Plus through Stripe: a checkout page to subscribe, and Stripe's billing page to change or cancel.
+// Haven Plus through Paddle: a checkout to subscribe, and Paddle's customer portal to change the card or cancel.
 //
-// POST { action: "checkout" | "portal", returnUrl? } with the person's session token → { url } to open in the browser.
+// POST { action: "checkout" | "portal" } with the person's session token → { url } to open in the browser.
+// The checkout address is Haven's own payment page (pay.html, set as the default payment link in Paddle), which opens
+// Paddle's checkout for the transaction made here.
 //
-// Secrets: STRIPE_SECRET_KEY, STRIPE_PRICE_ID (the Plus price, e.g. monthly), BILLING_RETURN_URL (a page on your website
-// that says "You're all set — go back to Haven"; used when the app can't give one of its own).
+// Secrets: PADDLE_API_KEY, PADDLE_PRICE_ID (see _shared/paddle.ts).
 
+import { customerFor, isPaddleCustomer, paddle, PADDLE_READY, PRICE } from "../_shared/paddle.ts";
 import { admin, caller, cors, json, planOf } from "../_shared/plans.ts";
-
-const SECRET = Deno.env.get("STRIPE_SECRET_KEY");
-const PRICE = Deno.env.get("STRIPE_PRICE_ID");
-const RETURN = Deno.env.get("BILLING_RETURN_URL");
-
-/** A call to Stripe's API, with parameters form-encoded as it expects. */
-async function stripe(path: string, params: Record<string, string>) {
-  const res = await fetch(`https://api.stripe.com/v1/${path}`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${SECRET}`, "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams(params),
-  });
-  const out = await res.json();
-  if (!res.ok) throw new Error(out?.error?.message ?? `Stripe answered ${res.status}`);
-  return out;
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
-  if (!SECRET || !PRICE) return json({ error: "not_configured" }, 503);
+  if (!PADDLE_READY) return json({ error: "not_configured" }, 503);
 
   const user = await caller(req);
   if (!user) return json({ error: "signed_out" }, 401);
-  const { action, returnUrl } = (await req.json().catch(() => ({}))) as { action?: string; returnUrl?: string };
-  // Only web pages: the app passes its own address when it runs in a browser, and nothing otherwise.
-  const back = returnUrl && /^https:\/\//.test(returnUrl) ? returnUrl : RETURN;
-  if (!back) return json({ error: "not_configured", message: "Set BILLING_RETURN_URL." }, 503);
+  const { action } = (await req.json().catch(() => ({}))) as { action?: string };
 
   try {
     const current = await planOf(user.id);
     if (action === "portal") {
-      if (!current.customerId) return json({ error: "no_subscription" }, 400);
-      const session = await stripe("billing_portal/sessions", { customer: current.customerId, return_url: back });
-      return json({ url: session.url });
+      if (!isPaddleCustomer(current.customerId)) return json({ error: "no_subscription" }, 400);
+      const session = await paddle("POST", `customers/${current.customerId}/portal-sessions`, {});
+      return json({ url: session.urls.general.overview });
     }
     if (action !== "checkout") return json({ error: "bad_request" }, 400);
     if (current.plan === "plus") return json({ error: "already_plus" }, 409);
+    if (!user.email) return json({ error: "bad_request", message: "Your account needs an email address to subscribe." }, 400);
 
-    // One Stripe customer per Haven account, remembered on the plan row.
+    // One Paddle customer per Haven account, remembered on the plan row.
     let customer = current.customerId;
-    if (!customer) {
-      const c = await stripe("customers", { email: user.email ?? "", "metadata[user_id]": user.id });
-      customer = c.id as string;
-      await admin.from("plans").upsert({ user_id: user.id, customer_id: customer, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (!isPaddleCustomer(customer)) {
+      customer = await customerFor(user.email);
+      const { error } = await admin.from("plans").upsert({ user_id: user.id, customer_id: customer, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (error) throw new Error(error.message);
     }
-    const session = await stripe("checkout/sessions", {
-      mode: "subscription",
-      customer: customer!,
-      client_reference_id: user.id,
-      "line_items[0][price]": PRICE,
-      "line_items[0][quantity]": "1",
-      "subscription_data[metadata][user_id]": user.id,
-      allow_promotion_codes: "true",
-      success_url: back,
-      cancel_url: back,
+    // Paddle copies custom_data to the subscription, so its messages say which Haven account it's for.
+    const tx = await paddle("POST", "transactions", {
+      items: [{ price_id: PRICE, quantity: 1 }],
+      customer_id: customer,
+      custom_data: { user_id: user.id },
     });
-    return json({ url: session.url });
+    if (!tx?.checkout?.url) return json({ error: "not_configured", message: "Set the default payment link in Paddle." }, 503);
+    return json({ url: tx.checkout.url });
   } catch (e) {
     console.error("billing", e);
     return json({ error: "service", message: e instanceof Error ? e.message : String(e) }, 502);

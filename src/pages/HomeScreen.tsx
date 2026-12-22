@@ -193,7 +193,7 @@ export function HomeScreen({ onStart }: { onStart: (mode: "signup" | "signin") =
                 name="Haven Plus"
                 price={PRICE ?? "Soon"}
                 highlight
-                points={["Everything in Free", "Far more Haven AI every month", "Hours of accurate meeting transcription", "The assistant, meeting notes, reader questions, Morning summaries", "Support Haven's development"]}
+                points={["Everything in Free", "About 17× more Haven AI every month", "20 hours of accurate meeting transcription a month", "The assistant, meeting notes, reader questions, Morning summaries", "Support Haven's development"]}
                 cta={
                   <PlanButton primary onClick={() => onStart("signup")}>
                     Start free, upgrade anytime
@@ -201,6 +201,13 @@ export function HomeScreen({ onStart }: { onStart: (mode: "signup" | "signin") =
                 }
               />
             </div>
+            <p className="mt-6 text-center text-[13px] text-muted">
+              Haven Plus renews monthly until you cancel, which you can do anytime. Full refund within 14 days of your first payment:{" "}
+              <LegalLink to="refunds" className="underline underline-offset-2 hover:text-ink">
+                refund policy
+              </LegalLink>
+              .
+            </p>
           </div>
         </section>
 
@@ -243,6 +250,12 @@ export function HomeScreen({ onStart }: { onStart: (mode: "signup" | "signin") =
           <LegalLink to="terms" className="hover:text-ink">
             Terms
           </LegalLink>
+          <LegalLink to="refunds" className="hover:text-ink">
+            Refunds
+          </LegalLink>
+          <a href="mailto:support@use-haven.app" className="hover:text-ink">
+            Support
+          </a>
           <button onClick={() => onStart("signin")} className="hover:text-ink">
             Sign in
           </button>

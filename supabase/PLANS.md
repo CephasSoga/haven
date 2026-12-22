@@ -29,9 +29,8 @@ npx supabase secrets set --project-ref <ref> \
 | `FREE_AI_USD` / `PLUS_AI_USD` | Monthly AI allowance, in what the AI costs Haven | 0.30 / 5 |
 | `FREE_AUDIO_MINUTES` / `PLUS_AUDIO_MINUTES` | Monthly transcription minutes | 30 / 1200 |
 | `HAVEN_STT_PROVIDER` | `groq` or `openai` for transcription | `groq` when `GROQ_API_KEY` is set |
-| `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` | Turn on the "Get Haven Plus" button | — |
-| `STRIPE_WEBHOOK_SECRET` | Lets Stripe switch plans on and off | — |
-| `BILLING_RETURN_URL` | A page on your site ("You're all set — go back to Haven") shown after paying | — |
+| `PADDLE_API_KEY`, `PADDLE_PRICE_ID` | Turn on the "Get Haven Plus" button. The key also picks the sandbox (`pdl_sdbx_…`) or real payments (`pdl_live_…`) | — |
+| `PADDLE_WEBHOOK_SECRET` | Lets Paddle switch plans on and off | — |
 | `PLUS_PRICE_LABEL` | Price shown on the button | — |
 
 Allowances count what each request actually cost Haven, so they hold whatever model you choose. With the default
@@ -43,11 +42,11 @@ together, keeping Plus's AI allowance well under its price.
 
 ```
 npx supabase functions deploy ai transcribe plan billing feed account --project-ref <ref>
-npx supabase functions deploy stripe-webhook --no-verify-jwt --project-ref <ref>
+npx supabase functions deploy paddle-webhook --no-verify-jwt --project-ref <ref>
 ```
 
-`account` deletes an account from Settings → Account → Delete account (required by Google Play): it deletes the
-person's Stripe customer (ending Plus at once), their book files and the account, with all its rows.
+`account` deletes an account from Settings → Account → Delete account (required by Google Play): it cancels the
+person's Paddle subscription (ending Plus at once), and deletes their book files and the account, with all its rows.
 
 Supabase stops a function after 150 s on the free tier (400 s on paid plans). The longest requests (decision
 analysis, long meetings) can take a few minutes, so a paid Supabase plan is advisable once people use them.
@@ -55,16 +54,29 @@ analysis, long meetings) can take a few minutes, so a paid Supabase plan is advi
 `feed` reads news and podcast feeds for the web app (browsers can't read most feeds directly); the installed apps
 don't need it.
 
-## 4. Stripe (Windows, web, and the APK)
+## 4. Paddle (Windows, web, and the APK)
 
-1. Create a product "Haven Plus" with a recurring price; copy the price id (`price_…`) into `STRIPE_PRICE_ID`.
-2. Developers → API keys: copy the secret key into `STRIPE_SECRET_KEY`.
-3. Developers → Webhooks → add endpoint `https://<ref>.supabase.co/functions/v1/stripe-webhook` with
-   `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`; copy its
-   signing secret into `STRIPE_WEBHOOK_SECRET`.
-4. Settings → Billing → Customer portal: turn it on (it's where people cancel or change their card).
+Paddle is the seller of Haven Plus: it takes the payment, handles tax and receipts, and pays Haven out. Do all of this
+in the sandbox first (https://sandbox-vendors.paddle.com/signup, a separate account that needs no approval), then again in the live account.
 
-Test everything in Stripe's test mode first (test keys, test card 4242 4242 4242 4242).
+1. Catalog → Products: create "Haven Plus" with a monthly price; copy the price id (`pri_…`) into `PADDLE_PRICE_ID`.
+2. Settings → Authentication → API keys: create an API key that can write customers, customer portal sessions,
+   transactions and subscriptions, and read customers and subscriptions. It goes in `PADDLE_API_KEY`.
+3. The same page → Client-side tokens: create one, and save it as the GitHub repository variable
+   `PADDLE_CLIENT_TOKEN`; then re-run the "Web app" workflow.
+4. Checkout → Checkout settings → Default payment link: `https://use-haven.app/pay.html`. In the live account the domain
+   has to be approved first.
+5. Developer tools → Notifications: add `https://<ref>.supabase.co/functions/v1/paddle-webhook` with all the
+   `subscription.*` events; copy its secret key into `PADDLE_WEBHOOK_SECRET`.
+
+Test in the sandbox with card 4242 4242 4242 4242, any later date and CVC 100. No real money moves.
+
+Before going live, clear what the sandbox left behind, because the live account doesn't know its customers:
+
+```sql
+update public.plans set plan = 'free', status = 'active', source = null, customer_id = null, subscription_id = null,
+  renews_at = null, ending = false, event_at = null where source = 'paddle' or customer_id like 'ctm_%';
+```
 
 ## 5. Google Play (later step)
 

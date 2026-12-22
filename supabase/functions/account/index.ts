@@ -2,17 +2,17 @@
 // their password again.
 //
 // POST { action: "delete" } with the person's session token → { deleted: true }
-//   1. Their Stripe customer is deleted, which ends any Haven Plus subscription at once (no more charges) and removes
-//      their saved card. Stripe keeps its own record of past payments, as tax law requires.
+//   1. Any Haven Plus subscription is cancelled at Paddle at once, so there are no more charges. Paddle, the seller,
+//      keeps its own record of past payments, as tax law requires.
 //   2. Their book files are removed from storage.
 //   3. The account itself is deleted; their synced data, plan and usage rows go with it (on delete cascade).
 // If the subscription can't be ended, nothing is deleted, so no one keeps paying for an account that's gone.
 //
-// Secrets: none of its own (STRIPE_SECRET_KEY, when payments are set up, is shared with billing).
+// Secrets: none of its own (PADDLE_API_KEY, when payments are set up, is shared with billing).
 
+import { endSubscriptions, isPaddleCustomer, PADDLE_READY } from "../_shared/paddle.ts";
 import { admin, caller, cors, json, planOf } from "../_shared/plans.ts";
 
-const STRIPE = Deno.env.get("STRIPE_SECRET_KEY");
 const BUCKETS = ["books"];
 
 /** Every file under the person's folder in a bucket (files may sit in sub-folders). */
@@ -41,13 +41,13 @@ Deno.serve(async (req) => {
 
   try {
     // 1. End payments first.
-    const { customerId, source } = await planOf(user.id);
-    if (customerId && source !== "play") {
-      if (!STRIPE) return json({ error: "service", message: "Payments aren't reachable right now, so your subscription couldn't be ended. Nothing was deleted." }, 503);
-      const res = await fetch(`https://api.stripe.com/v1/customers/${encodeURIComponent(customerId)}`, { method: "DELETE", headers: { Authorization: `Bearer ${STRIPE}` } });
-      // Already gone is fine.
-      if (!res.ok && res.status !== 404) {
-        console.error("account: stripe", res.status, (await res.text()).slice(0, 300));
+    const { customerId } = await planOf(user.id);
+    if (isPaddleCustomer(customerId)) {
+      if (!PADDLE_READY) return json({ error: "service", message: "Payments aren't reachable right now, so your subscription couldn't be ended. Nothing was deleted." }, 503);
+      try {
+        await endSubscriptions(customerId);
+      } catch (e) {
+        console.error("account: paddle", e);
         return json({ error: "service", message: "Your subscription couldn't be ended, so nothing was deleted. Try again in a moment." }, 502);
       }
     }

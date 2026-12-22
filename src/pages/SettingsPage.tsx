@@ -449,18 +449,18 @@ function PlanRows() {
         hint={
           plus
             ? info.renewsAt
-              ? `${info.status === "canceled" ? "Ends" : "Renews"} on ${new Date(info.renewsAt).toLocaleDateString()}${info.status === "past_due" ? " · the last payment didn't go through" : ""}`
+              ? `${info.ending ? "Ends" : "Renews"} on ${new Date(info.renewsAt).toLocaleDateString()}${info.status === "past_due" ? " · the last payment didn't go through" : ""}`
               : "Active"
             : `Haven Plus: about ${Math.round(big.aiUsd / free.aiUsd)}× more AI each month and ${Math.round(big.audioMinutes / 60)} hours of meeting transcription.`
         }
       >
         {plus ? (
-          info.source === "stripe" && (
+          info.source === "paddle" && (
             <Button disabled={busy} onClick={() => void go("portal")}>
               Manage subscription
             </Button>
           )
-        ) : info.billing.stripe ? (
+        ) : info.billing.open ? (
           <Button variant="primary" disabled={busy} onClick={() => void go("checkout")}>
             <Sparkles className="size-4" /> Get Haven Plus{info.billing.price ? ` · ${info.billing.price}` : ""}
           </Button>
