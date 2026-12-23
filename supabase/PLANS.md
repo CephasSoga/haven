@@ -61,9 +61,10 @@ in the sandbox first (https://sandbox-vendors.paddle.com/signup, a separate acco
 
 1. Catalog → Products: create "Haven Plus" with a monthly price; copy the price id (`pri_…`) into `PADDLE_PRICE_ID`.
 2. Settings → Authentication → API keys: create an API key that can write customers, customer portal sessions,
-   transactions and subscriptions, and read customers and subscriptions. It goes in `PADDLE_API_KEY`.
-3. The same page → Client-side tokens: create one. The sandbox's is in `.github/workflows/web.yml` (it's public by
-   design); save the live one as the GitHub repository variable `PADDLE_CLIENT_TOKEN`, then re-run "Web app".
+   transactions and subscriptions, and read customers and subscriptions. It goes in `PADDLE_API_KEY`. Mind its expiry
+   date: payments stop when it lapses, so replace it before then.
+3. The same page → Client-side tokens: create one. The live account's is in `.github/workflows/web.yml` (it's public by
+   design); to use another, such as the sandbox's, save it as the GitHub repository variable `PADDLE_CLIENT_TOKEN`, then re-run "Web app".
 4. Checkout → Checkout settings → Default payment link: `https://use-haven.app/pay.html`. In the live account the domain
    has to be approved first.
 5. Developer tools → Notifications: add `https://<ref>.supabase.co/functions/v1/paddle-webhook` with all the

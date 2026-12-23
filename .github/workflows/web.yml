@@ -27,8 +27,8 @@ env:
   # Optional: the Plus price shown on the home screen, e.g. "$6 a month".
   VITE_PLUS_PRICE_LABEL: ${{ vars.PLUS_PRICE_LABEL }}
   # Paddle's client-side token for the payment page: public by design, it ends up in the page. This one is the
-  # sandbox's; set the repository variable PADDLE_CLIENT_TOKEN to the live_… one to take real payments.
-  VITE_PADDLE_CLIENT_TOKEN: ${{ vars.PADDLE_CLIENT_TOKEN || 'test_971852736014bb069b298408433' }}
+  # live account's; the repository variable PADDLE_CLIENT_TOKEN overrides it (a test_… one goes with the sandbox).
+  VITE_PADDLE_CLIENT_TOKEN: ${{ vars.PADDLE_CLIENT_TOKEN || 'live_4ede4c5ca529c56c39299beae81' }}
   VITE_APP_VERSION: web-${{ github.run_number }}
   # GitHub Pages serves the site under /haven/; with your own domain it's /.
   HAVEN_BASE: ${{ vars.WEB_BASE || '/haven/' }}
