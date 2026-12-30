@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { inApp } from "@/lib/platform";
+import { openLink } from "@/lib/platform";
 import { supabase, useAuth } from "@/lib/cloud";
 
 /**
@@ -86,13 +86,6 @@ export function startPlan() {
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void refreshPlan());
 }
 
-async function open(url: string) {
-  if (inApp) {
-    const { openUrl } = await import("@tauri-apps/plugin-opener");
-    await openUrl(url);
-  } else window.open(url, "_blank", "noopener");
-}
-
 /** Opens Paddle's checkout (to subscribe) or its customer portal (to change or cancel). */
 export async function openBilling(action: "checkout" | "portal") {
   const res = await callFunction("billing", { json: { action } });
@@ -102,7 +95,7 @@ export async function openBilling(action: "checkout" | "portal") {
     if (out.error === "already_plus") throw new Error("You already have Haven Plus.");
     throw new Error(out.message ?? `Couldn't open the payment page (${res.status}).`);
   }
-  await open(out.url);
+  await openLink(out.url);
 }
 
 /** "12 December" — when the monthly allowance starts again. */

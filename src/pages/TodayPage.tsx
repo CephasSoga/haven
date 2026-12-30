@@ -20,6 +20,8 @@ import { defaultAccount, inMonth, sortTransactions, spendByCategory, totalBalanc
 import { compareNotes, preview, useNotes } from "@/modules/notes/store";
 import { useLocked } from "@/lib/lock";
 import { LockedHint } from "@/components/LockScreen";
+import { TeamMessages } from "@/components/TeamMessages";
+import { RecapCard } from "@/modules/recap/RecapCard";
 import { useLibrary } from "@/modules/library/store";
 import { useFeed } from "@/modules/feed/store";
 import { daysUntil, upcoming as upcomingRenewals, useSubscriptions, whenLabel } from "@/modules/subscriptions/store";
@@ -145,6 +147,9 @@ export function TodayPage() {
           {t.expense > 0 && !lockedMoney && <>You've spent {money(t.expense)} so far in {format(now, "MMMM")}.</>}
         </p>
       </motion.header>
+
+      <TeamMessages />
+      <RecapCard />
 
       {headlines.length > 0 && (
         <motion.div {...rise(1)}>

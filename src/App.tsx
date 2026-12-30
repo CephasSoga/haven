@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { Shell } from "@/components/Shell";
 import { ConfirmHost } from "@/components/confirm";
@@ -28,6 +28,8 @@ import { startSync, stopSync } from "@/lib/sync";
 import { AuthScreen } from "@/pages/AuthScreen";
 import { HomeScreen } from "@/pages/HomeScreen";
 import { inApp } from "@/lib/platform";
+
+const RecapPage = lazy(() => import("@/modules/recap/RecapPage").then((m) => ({ default: m.RecapPage })));
 
 /** Whether this browser has been past the home screen (or signed in) before: if so, it goes straight to signing in. */
 const VISITED = "haven:visited";
@@ -142,6 +144,7 @@ function Main() {
             />
           ))}
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/recap" element={<RecapPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>

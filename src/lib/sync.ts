@@ -22,6 +22,7 @@ import { useLearning } from "@/modules/learning/store";
 import { readVaultFile, useVault, type VaultFile } from "@/modules/vault/store";
 import { readDecisionsFile, useDecisions, type DecisionsFile } from "@/modules/decisions/store";
 import { useLockDevices } from "@/lib/lockDevices";
+import { useSeen } from "@/lib/seen";
 
 /**
  * Keeps this device and your account in step.
@@ -54,6 +55,8 @@ const STORES: Record<string, PersistedStore> = {
   "haven:learning": useLearning,
   // Which of your devices have a privacy lock, and what each locks (never the PIN): so a new device can suggest one.
   "haven:locks": useLockDevices,
+  // Messages from the Haven team (and the year recap's card) you've closed: closed on all your devices.
+  "haven:seen": useSeen,
 };
 const VAULT = "haven:vault";
 /** Decisions travel like the vault: encrypted, and re-opened (or re-locked) when another device changes them. */

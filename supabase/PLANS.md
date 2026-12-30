@@ -86,6 +86,14 @@ Subscriptions bought inside a Play Store app generally have to go through Google
 billing plugin in the app and a second webhook (or RevenueCat in front of both stores). Until it's done, the Play
 listing can be free-only, with Plus bought on the web.
 
+## Messages from the Haven team
+
+Run `messages.sql` once in the SQL editor. After that, a message to everyone is a row in Table Editor → `messages`:
+write a title and body, tick `published`, and it appears on people's Today page (no new version needed). It can have a
+button (`link_url`: `https://…` or a place in Haven such as `/recap`), be a `card` or a `popup`, and be limited to a
+platform, to Free or Plus, to dates, or to one person (`only_for`, to try it on yourself first). The file explains each
+column.
+
 ## Giving someone Plus by hand
 
 ```sql

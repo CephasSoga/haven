@@ -190,8 +190,8 @@ export function LockGuard({ id, name, children }: { id: string; name: string; ch
   return <>{children}</>;
 }
 
-/** On the Today page: some sections are hidden behind the lock. */
-export function LockedHint() {
+/** On the Today page and in the year recap: some of it is hidden behind the lock. */
+export function LockedHint({ children = "Some of your day is behind the privacy lock." }: { children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -199,7 +199,7 @@ export function LockedHint() {
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sunken text-muted">
           <Lock className="size-4" />
         </span>
-        <span className="flex-1 text-[13px] text-muted">Some of your day is behind the privacy lock.</span>
+        <span className="flex-1 text-[13px] text-muted">{children}</span>
         <Button size="sm" onClick={() => setOpen(true)}>
           Unlock
         </Button>

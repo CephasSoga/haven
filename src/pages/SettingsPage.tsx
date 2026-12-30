@@ -26,7 +26,7 @@ import { useShelf } from "@/modules/audiobooks/store";
 import { useLearning } from "@/modules/learning/store";
 import { AI_PROVIDERS, explain, OWN_KEY_PROVIDERS, testConnection, useAi, type OwnKeyProvider } from "@/lib/ai";
 import { callFunction, openBilling, refreshPlan, resetDay, usePlan } from "@/lib/plan";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { AuthProblem, changePassword, cloudEnabled, endSession, signIn, useAuth } from "@/lib/cloud";
 import { signOutAndClear, syncNow, useSync } from "@/lib/sync";
 import { formatDistanceToNowStrict } from "date-fns";
@@ -73,6 +73,7 @@ export function SettingsPage() {
   const subscriptions = useSubscriptions();
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   const flash = (m: string) => {
     setMessage(m);
@@ -165,6 +166,11 @@ export function SettingsPage() {
       <Section title="You">
         <Row title="Your name" hint="Used to greet you on the Today page">
           <Input value={settings.name} onChange={(e) => settings.set({ name: e.target.value })} placeholder="Your name" className="sm:w-60" />
+        </Row>
+        <Row title="Year recap" hint="Look back on what you did in Haven, year by year. It's worked out on this device.">
+          <Button onClick={() => navigate("/recap")}>
+            <Sparkles className="size-4" /> Open
+          </Button>
         </Row>
       </Section>
 
